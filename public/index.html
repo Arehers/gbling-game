@@ -97,12 +97,6 @@
         <div class="board-stat" id="boardStat">等待轮次操作</div>
       </div>
 
-      <!-- 技能发动提示：5 秒后渐隐 -->
-      <div class="skill-notice" id="skillNotice" hidden>
-        <span class="skill-notice-star">✦</span>
-        <span id="skillNoticeText"></span>
-      </div>
-
       <!-- 顶部两个玩家 -->
       <div class="players-top" id="playersTop"></div>
 
@@ -343,20 +337,6 @@
           <button id="openConfirmCancel">取消</button>
           <button id="openConfirmOk">确认开盅</button>
         </div>
-      </section>
-
-      <!-- 对局管理：只安排下一局角色，不影响当前局 -->
-      <button class="manage-btn" id="manageBtn">管理</button>
-      <section class="round-manager" id="roundManager" hidden>
-        <h2>下一局角色预选</h2>
-        <label>选择玩家
-          <select id="managerPlayer"></select>
-        </label>
-        <label>下一局角色
-          <select id="managerRole"></select>
-        </label>
-        <button id="saveNextRole">保存预选</button>
-        <div id="managerStatus" aria-live="polite"></div>
       </section>
 
       <svg class="skill-flight-layer" id="skillFlightLayer" aria-hidden="true"></svg>

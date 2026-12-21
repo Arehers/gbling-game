@@ -60,15 +60,23 @@ function cleanName(value) {
   return String(value || '').trim().replace(/\s+/g, ' ').slice(0, 12);
 }
 
-function createPlayer(name, roleId) {
+function createPlayer(name, roleId, existing = []) {
+  const used = new Set(existing.map(player => player.roleId));
+  let finalRoleId = GameCore.isValidRole(roleId) && !used.has(roleId) ? roleId : null;
+  if (!finalRoleId) {
+    const pool = GameCore.ROLES.map(role => role.id).filter(id => !used.has(id));
+    finalRoleId = pool.length
+      ? pool[randomInt(pool.length)]
+      : GameCore.ROLES[randomInt(GameCore.ROLES.length)].id;
+  }
   return {
     id: randomUUID(),
     token: randomUUID(),
     name,
-    roleId: GameCore.isValidRole(roleId) ? roleId : GameCore.ROLES[randomInt(GameCore.ROLES.length)].id,
+    roleId: finalRoleId,
     ready: false,
     dice: [],
-    nextRoleId: null,
+    bonusSixes: 0,
     skillUses: {},
     peek: null,
     privateResult: '',
@@ -141,21 +149,27 @@ function snapshotFor(room, viewerId) {
     round: room.round,
     minPlayers: GameCore.MIN_PLAYERS,
     maxPlayers: GameCore.MAX_PLAYERS,
-    players: ordered.map((player, index) => ({
-      id: player.id,
-      name: player.name,
-      roleId: player.roleId,
-      roleName: roleName(player.roleId),
-      seat: index,
-      ready: player.ready,
-      connected: player.connected,
-      host: player.id === room.hostId,
-      diceCount: player.dice.length,
-      dice: player.id === viewerId || room.opened ? player.dice : null,
-      peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
-      nextRoleId: player.nextRoleId,
-      skillUsed: Boolean(player.skillUses[player.roleId])
-    })),
+    players: ordered.map((player, index) => {
+      const bonus = player.bonusSixes || 0;
+      const dice = player.id === viewerId || room.opened
+        ? [...player.dice, ...Array(bonus).fill(6)]
+        : null;
+      return {
+        id: player.id,
+        name: player.name,
+        roleId: player.roleId,
+        roleName: roleName(player.roleId),
+        seat: index,
+        ready: player.ready,
+        connected: player.connected,
+        host: player.id === room.hostId,
+        diceCount: player.dice.length + bonus,
+        bonusSixes: bonus,
+        dice,
+        peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
+        skillUsed: Boolean(player.skillUses[player.roleId])
+      };
+    }),
     turnPlayerId: turnPlayer ? turnPlayer.id : null,
     bid: room.bid,
     opened: room.opened,
@@ -186,12 +200,37 @@ function broadcast(room) {
   }
 }
 
+// 第一局沿用大厅里各自选好的角色；若因历史数据出现重复，随机补齐
+function ensureUniqueLobbyRoles(room) {
+  const used = new Set();
+  const duplicates = [];
+  for (const player of room.players) {
+    if (!GameCore.isValidRole(player.roleId) || used.has(player.roleId)) duplicates.push(player);
+    else used.add(player.roleId);
+  }
+  if (!duplicates.length) return;
+  const pool = GameCore.randomUniqueRoles(GameCore.ROLES.length).filter(id => !used.has(id));
+  duplicates.forEach((player, index) => {
+    const roleId = pool[index];
+    if (roleId) {
+      player.roleId = roleId;
+      used.add(roleId);
+    }
+  });
+}
+
 function deal(room) {
+  if (room.round === 0) {
+    ensureUniqueLobbyRoles(room);
+  } else {
+    // 每一局结束后重新随机分配角色，保证同一局内每个玩家角色不重复
+    const roleIds = GameCore.randomUniqueRoles(room.players.length);
+    room.players.forEach((player, index) => { player.roleId = roleIds[index]; });
+  }
   room.round += 1;
   room.players.forEach(player => {
-    if (GameCore.isValidRole(player.nextRoleId)) player.roleId = player.nextRoleId;
-    player.nextRoleId = null;
     player.dice = GameCore.createDice(GameCore.diceCountFor(player.roleId));
+    player.bonusSixes = 0;
     player.skillUses = {};
     player.peek = null;
     player.privateResult = '';
@@ -219,6 +258,7 @@ function resetToLobby(room, text) {
   room.players.forEach(player => {
     player.ready = false;
     player.dice = [];
+    player.bonusSixes = 0;
     player.skillUses = {};
     player.peek = null;
     player.privateResult = '';
@@ -251,19 +291,23 @@ function useSkill(room, player, payload) {
       break;
     }
     case 'SIX_KING': {
-      if (Number(payload.face) !== 6) return { error: '王者加二只在喊 6 点时可发动。' };
-      player.dice.push(6, 6);
-      player.privateResult = '王者加二：你的骰子末尾追加了两颗 6 点。';
+      player.bonusSixes = 2;
+      player.privateResult = '王者加二：你的骰盅默认多出两颗 6 点骰子。';
       break;
     }
     case 'ORACLE': {
-      const highest = Math.max(...room.players.flatMap(item => item.dice));
+      const allDice = room.players.flatMap(item => [
+        ...item.dice,
+        ...Array(item.bonusSixes || 0).fill(6)
+      ]);
+      const highest = allDice.length ? Math.max(...allDice) : 0;
       if (player.dice.length > 1) player.dice.pop();
       player.privateResult = `最大点数预知：全场最高骰点是 ${highest} 点；你少一颗骰子。`;
       break;
     }
     case 'PEEKER': {
-      const face = GameCore.mostCommonFace(target.dice);
+      const visibleDice = [...target.dice, ...Array(target.bonusSixes || 0).fill(6)];
+      const face = GameCore.mostCommonFace(visibleDice);
       player.peek = { targetId: target.id, face };
       player.privateResult = `窥骰：${target.name} 的骰子里 ${face} 点最多；本局不能开他/她。`;
       break;
@@ -288,6 +332,8 @@ function useSkill(room, player, payload) {
       player.privateResult = `盅中换位：与 ${target.name} 随机互换了一颗骰子。`;
       break;
     }
+    case 'DRUNKARD':
+      return { error: '酒鬼是被动角色，不需要发动技能。' };
     default:
       return { error: '这个角色没有主动技能。' };
   }
@@ -342,13 +388,18 @@ function runAction(room, player, payload) {
       seen.add(target.id);
       cleaned.push({ targetId: target.id, face, count });
     }
-    const settlement = GameCore.settleOpen(room.players, player.id, cleaned);
+    const settlement = GameCore.settleOpen(room.players, player.id, cleaned, room.bid);
     room.settlement = settlement;
     room.opened = true;
     const summary = settlement.map(item => {
       const loser = room.players.find(p => p.id === item.loserId);
       const loserName = loser ? loser.name : '玩家';
-      return `开${item.name}：${item.count}个${item.face}点，全场${item.total}个 → ${loserName}输`;
+      const tags = [
+        item.zhai ? '斋' : '',
+        item.leopard ? `豹子${item.leopardPlayers.length ? '·' + item.leopardPlayers.join('/') : ''}` : '',
+        item.extraCups ? `酒鬼+${item.extraCups}杯` : ''
+      ].filter(Boolean).join('，');
+      return `开${item.name}：${item.count}个${item.face}点${tags ? `（${tags}）` : ''}，全场${item.total}个 → ${loserName}输`;
     }).join('；');
     pushNotice(room, `${player.name} 开盅：${summary}`);
     return { ok: true };
@@ -463,8 +514,9 @@ const server = http.createServer(async (req, res) => {
         const name = cleanName(body.name);
         if (!name) return send(res, 400, { error: '请先填写玩家昵称。' });
         if (body.roleId && !GameCore.isValidRole(body.roleId)) return send(res, 400, { error: '角色选择无效。' });
-        if (room.players.some(player => player.name === name)) return send(res, 409, { error: '这个昵称已经有人用了，换一个吧。' });
-        const player = createPlayer(name, body.roleId);
+        if (room.players.some(item => item.name === name)) return send(res, 409, { error: '这个昵称已经有人用了，换一个吧。' });
+        // 想选的角色被占用时自动换一个未使用的角色，保证大厅内角色不重复
+        const player = createPlayer(name, body.roleId, room.players);
         room.players.push(player);
         touch(room);
         pushNotice(room, `${name} 加入了房间`);
@@ -517,8 +569,11 @@ const server = http.createServer(async (req, res) => {
         const player = findPlayer(room, body.playerId, body.token);
         if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
         if (!GameCore.isValidRole(body.roleId)) return send(res, 400, { error: '角色选择无效。' });
-        if (room.status === 'playing') player.nextRoleId = body.roleId;
-        else player.roleId = body.roleId;
+        if (room.status !== 'lobby') return send(res, 409, { error: '对局中不能更换角色，本局结束后会重新随机分配。' });
+        if (room.players.some(item => item.id !== player.id && item.roleId === body.roleId)) {
+          return send(res, 409, { error: '这个角色已经被其他玩家选择了，换一个吧。' });
+        }
+        player.roleId = body.roleId;
         touch(room);
         broadcast(room);
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });
@@ -554,7 +609,8 @@ const server = http.createServer(async (req, res) => {
         if (room.hostId !== player.id) return send(res, 403, { error: '只有房主可以开始下一局。' });
         if (room.status !== 'playing' || !room.opened) return send(res, 409, { error: '先完成本局开盅结算。' });
         deal(room);
-        pushNotice(room, `第 ${room.round} 局开始，从 ${room.players[0].name} 开始喊数`);
+        const roster = room.players.map(item => `${item.name}=${roleName(item.roleId)}`).join('、');
+        pushNotice(room, `第 ${room.round} 局开始，角色已重新随机分配：${roster}`);
         touch(room);
         broadcast(room);
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });

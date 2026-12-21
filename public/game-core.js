@@ -11,14 +11,15 @@
 
   const ROLES = [
     { id: 'YAO_JI', name: '幺鸡', title: '骰盅小克星', ability: '偷骰废骰', img: 'cards/opt/yaoji-human.jpg', icon: '🤠', mark: '偷', effect: '指定一位对手，废掉其两颗一点骰子；每局一次。' },
-    { id: 'SIX_KING', name: '6子王', title: '六六大顺本人', ability: '王者加二', img: 'cards/opt/sixking-human.jpg', icon: '🤵', mark: '+2', effect: '喊 6 时可选择让计数额外增加 2。' },
+    { id: 'SIX_KING', name: '6子王', title: '六六大顺本人', ability: '王者加二', img: 'cards/opt/sixking-human.jpg', icon: '🤵', mark: '+2', effect: '每局一次：发动后骰盅默认多出两颗 6 点，与喊什么点数无关。' },
     { id: 'MAGICIAN', name: '魔术师', title: '骰子去哪儿了', ability: '盅中换位', img: 'cards/opt/magician-human.jpg', icon: '🎩', mark: '换', effect: '选择一名玩家，随机互换双方各一颗骰子。' },
     { id: 'JESTER', name: '小丑', title: '运气说变就变', ability: '骰运变色', img: 'cards/opt/jester-human.jpg', icon: '🎭', mark: '代', effect: '随机改变自己一颗骰子的点数；失去豹子规则。' },
     { id: 'ORACLE', name: '先知', title: '我看见六了', ability: '最大点数预知', img: 'cards/opt/oracle-human.jpg', icon: '🔮', mark: '知', effect: '知晓全场最高点数；代价是自己永久少一颗骰子。' },
     { id: 'ECHO', name: '回音', title: '照着上家喊', ability: '回音跟喊', img: 'cards/opt/echo-human.jpg', icon: '🗣️', mark: '回', effect: '每局一次：保持上家喊数，或减一并换点；不能减一同点。' },
     { id: 'BLIND', name: '盲目者', title: '只在开盅见分晓', ability: '盲骰', img: 'cards/opt/blind-human.jpg', icon: '🎲', mark: '盲', effect: '固定六骰；开盅前隐藏。纯豹子九个，其他豹子八个。' },
     { id: 'PEEKER', name: '窥子', title: '暗中窥得一眼', ability: '窥骰', img: 'cards/opt/peeker-human.jpg', icon: '🕵️', mark: '窥', effect: '查看目标骰子众数；并列随机。本局不能开该玩家。' },
-    { id: 'GAMBLER', name: '赌徒', title: '再摇一次定输赢', ability: '孤注一掷', img: 'cards/opt/gambler-human.jpg', icon: '🎲', mark: '摇', effect: '主动重摇全部骰子，结果随机；每局一次。' }
+    { id: 'GAMBLER', name: '赌徒', title: '再摇一次定输赢', ability: '孤注一掷', img: 'cards/opt/gambler-human.jpg', icon: '🎲', mark: '摇', effect: '主动重摇全部骰子，结果随机；每局一次。' },
+    { id: 'DRUNKARD', name: '酒鬼', title: '越喝越上头', ability: '千杯不醉', img: 'cards/opt/drunkard-human.jpg', avatar: 'cards/opt/drunkard-avatar.jpg', icon: '🍺', mark: '酒', passive: true, effect: '被动：你参与的开盅结算，输家额外罚 1 杯酒。' }
   ];
 
   const ROLE_MAP = Object.fromEntries(ROLES.map(role => [role.id, role]));
@@ -70,25 +71,102 @@
     return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
-  // 开盅结算：统计全场该点数的实际个数（与现有玩法一致，不把 1 点当万能）
+  // 豹子：整盅骰子点数完全相同才算
+  // 5 颗：普通豹子算 6 个，全 6 算 7 个
+  // 6 颗（盲目者）：普通豹子算 8 个，全 6 算 9 个
+  function leopardScore(diceCount, allSix) {
+    if (diceCount >= 6) return allSix ? 9 : 8;
+    if (diceCount === 5) return allSix ? 7 : 6;
+    return diceCount + 1;
+  }
+
+  // 单个玩家在某个点数上贡献的个数
+  // - 不斋且喊的不是 1：1 点当万能骰
+  // - 斋：只算实际点数，1 不再万能
+  // - 豹子只在整盅完全相同时成立，且只按基础骰判断
+  // - 6子王技能追加的 6 点单独计入，不参与豹子判断
+  function countPlayerForFace(player, face, zhai) {
+    const base = (player?.dice || []).slice();
+    const bonus = Math.max(0, Number(player?.bonusSixes) || 0);
+    const wildEnabled = !zhai && face !== 1;
+    const allSame = base.length > 0 && base.every(die => die === base[0]);
+    let total = 0;
+    let leopard = false;
+    let wild = 0;
+
+    if (allSame) {
+      const sameFace = base[0];
+      const sameAsBid = sameFace === face;
+      const wildMatch = wildEnabled && sameFace === 1;
+      if (sameAsBid || wildMatch) {
+        leopard = true;
+        total = leopardScore(base.length, sameFace === 6 && face === 6);
+        if (wildMatch) wild = base.length;
+      }
+    }
+
+    if (!leopard) {
+      for (const die of base) {
+        if (die === face) total += 1;
+        else if (wildEnabled && die === 1) { total += 1; wild += 1; }
+      }
+    }
+
+    if (face === 6) total += bonus;
+    return { total, leopard, wild, bonus };
+  }
+
+  // 开盅结算：统计全场该点数的实际个数
   // 够数 → 开盅者输；不够 → 被开者输
-  function settleOpen(players, openerId, claims) {
+  // bid 用来判断被开者喊数时是否喊了“斋”
+  function settleOpen(players, openerId, claims, bid) {
+    const opener = players.find(player => player.id === openerId);
     return claims.map(claim => {
       const target = players.find(player => player.id === claim.targetId);
-      const total = players.reduce((sum, player) => {
-        return sum + (player.dice || []).filter(die => die === claim.face).length;
-      }, 0);
-      const claimTrue = total >= claim.count;
+      const zhai = Boolean(claim.zhai !== undefined
+        ? claim.zhai
+        : (bid && bid.playerId === claim.targetId && Number(bid.face) === Number(claim.face) && bid.zhai));
+      const parts = players.map(player => countPlayerForFace(player, Number(claim.face), zhai));
+      const total = parts.reduce((sum, part) => sum + part.total, 0);
+      const leopardPlayers = players
+        .filter((player, index) => parts[index].leopard)
+        .map(player => player.name);
+      const claimTrue = total >= Number(claim.count);
+      const loserId = claimTrue ? openerId : claim.targetId;
+      const loser = players.find(player => player.id === loserId);
+      const drunkards = [];
+      if (opener && opener.roleId === 'DRUNKARD') drunkards.push(opener.name);
+      if (target && target.roleId === 'DRUNKARD' && target.id !== openerId) drunkards.push(target.name);
       return {
         targetId: claim.targetId,
         name: target ? target.name : '对手',
-        face: claim.face,
-        count: claim.count,
+        face: Number(claim.face),
+        count: Number(claim.count),
         total,
+        zhai,
+        wild: parts.reduce((sum, part) => sum + part.wild, 0),
+        leopard: leopardPlayers.length > 0,
+        leopardPlayers,
         claimTrue,
-        loserId: claimTrue ? openerId : claim.targetId
+        loserId,
+        extraCups: drunkards.length,
+        penaltyNote: drunkards.length ? `${drunkards.join('、')}（酒鬼）让输家额外罚 ${drunkards.length} 杯` : ''
       };
     });
+  }
+
+  function shuffle(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  // 随机抽取互不重复的角色 ID
+  function randomUniqueRoles(count) {
+    return shuffle(ROLES).slice(0, Math.max(0, count)).map(role => role.id);
   }
 
   return {
@@ -102,6 +180,9 @@
     createDice,
     validateBid,
     mostCommonFace,
-    settleOpen
+    countPlayerForFace,
+    leopardScore,
+    settleOpen,
+    randomUniqueRoles
   };
 });

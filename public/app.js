@@ -44,7 +44,6 @@ const state = {
   openMode: null,
   openTargets: [],
   openClaims: {},
-  nextRoleSelections: {},
   settlement: null,
   flightToken: 0,
   shakesThisRound: 0,
@@ -327,8 +326,6 @@ function bindEvents() {
   $('#openConfirmOk').addEventListener('click', confirmOpenChallenge);
   $('#openConfirmCancel').addEventListener('click', () => { exitOpenTargeting(); setStatus('已取消开盅'); });
   $('#nextRoundBtn').addEventListener('click', startNextRound);
-  $('#manageBtn').addEventListener('click', toggleRoundManager);
-  $('#saveNextRole').addEventListener('click', saveNextRoleSelection);
 
   // 交互式骰盅：向上拖动揭开（自己决定揭开多少）、向下拖回盖上；轻点则摇骰
   bindCupDrag();
@@ -339,13 +336,13 @@ function activateRoleSkill() {
   const me = state.players[0];
   const roleId = me?.role?.id || state.role?.id;
   if (!roleId) return;
+  if (roleId === 'DRUNKARD') return setStatus('酒鬼是被动角色，开盅结算时自动生效');
   if (state.skillUses[roleId]) return setStatus('这个技能本局已经用过了');
 
   // 指向性技能先进入选人模式，点选目标后再提交
   if (roleId === 'PEEKER' || roleId === 'YAO_JI' || roleId === 'MAGICIAN') {
     return enterTargetingMode(roleId);
   }
-  if (roleId === 'SIX_KING' && state.bidFace !== 6) return setStatus('王者加二只在喊 6 点时可发动');
   if (roleId === 'GAMBLER') animateShake();
   $('#skillBtn').disabled = true;
   sendAction({ type: 'skill', face: state.bidFace });
@@ -386,7 +383,15 @@ function exitTargetingMode() {
   $('#gameBoard').querySelectorAll('.player-tile.targetable').forEach(tile => tile.classList.remove('targetable'));
   const me = state.players[0];
   const roleId = me?.role?.id;
-  $('#skillBtn').textContent = roleId === 'GAMBLER' ? '重摇' : roleId === 'PEEKER' ? '窥子' : '技能';
+  $('#skillBtn').textContent = skillButtonLabel(roleId);
+}
+
+function skillButtonLabel(roleId) {
+  if (roleId === 'GAMBLER') return '重摇';
+  if (roleId === 'PEEKER') return '窥子';
+  if (roleId === 'SIX_KING') return '加二';
+  if (roleId === 'DRUNKARD') return '被动';
+  return '技能';
 }
 
 // 点选目标后提交技能，动画与结果都由服务端广播
@@ -723,7 +728,9 @@ function confirmOpenChallenge() {
 function updateTurnControls() {
   const myTurn = state.phase === 'game' && state.turnPlayerId === state.myId
     && !state.turnEnded && !state.roundOpened && !state.openTargeting;
-  $('#skillBtn').disabled = !myTurn;
+  const passiveRole = state.players[0]?.role?.id === 'DRUNKARD';
+  const skillUsed = Boolean(state.players[0]?.skillUsed);
+  $('#skillBtn').disabled = !myTurn || passiveRole || skillUsed;
   $('#turnEndBtn').disabled = !myTurn;
   // 轮到自己且还没交棒，或者正在选开盅目标时，允许点开盅
   const canOpen = state.phase === 'game' && !state.roundOpened
@@ -732,8 +739,6 @@ function updateTurnControls() {
   $('#multiOpenBtn').disabled = !canOpen;
   $('#zhaiBtn').disabled = !myTurn;
   document.querySelectorAll('.step-btn').forEach(button => { button.disabled = !myTurn; });
-  $('#managerPlayer').disabled = false;
-  $('#managerRole').disabled = false;
   // 开盅后只有房主能开下一局
   $('#nextRoundBtn').hidden = !(state.roundOpened && state.isHost);
   $('#nextRoundBtn').textContent = '下一局';
@@ -762,6 +767,10 @@ function updateSelfDiceDisplay(revealed = areDiceRevealed()) {
 function shakeCup() {
   animateShake();
   sendAction({ type: 'roll' });
+  // 摇完自动揭开一点，避免点一下只见摇动、看不到自己的骰子
+  setTimeout(() => {
+    if (state.phase === 'game' && !state.roundOpened && state.cupLift < 0.05) applyCupLift(1);
+  }, 650);
 }
 
 function animateShake() {
@@ -920,7 +929,7 @@ function applyCupLift(lift, instant = false) {
 function bindCupDrag() {
   const cup = $('#diceCup');
   if (!cup) return;
-  let startY = 0, startLift = 0, maxMove = 0, dragging = false;
+  let startY = 0, startLift = 0, maxMove = 0, dragging = false, lastPointerFinish = 0;
 
   cup.addEventListener('pointerdown', (e) => {
     if (state.phase !== 'game') return;
@@ -942,6 +951,7 @@ function bindCupDrag() {
   const finish = (e) => {
     if (!dragging) return;
     dragging = false;
+    lastPointerFinish = Date.now();
     cup.classList.remove('dragging');
     try { cup.releasePointerCapture(e.pointerId); } catch (_) {}
     if (maxMove < CUP_TAP_THRESHOLD) {
@@ -953,12 +963,25 @@ function bindCupDrag() {
   };
   cup.addEventListener('pointerup', finish);
   cup.addEventListener('pointercancel', finish);
+  // 兜底：部分浏览器/模拟点击只派发 click，不派发 pointer 事件
+  cup.addEventListener('click', () => {
+    if (Date.now() - lastPointerFinish < 350) return;
+    if (state.phase !== 'game') return;
+    tryShakeCupOnTap();
+  });
 }
 
-// 轻点骰盅：摇骰（每局一次，赌徒技能另计）
+// 轻点骰盅：已揭开就盖回；本回合还没摇过就先摇骰，否则直接开盅看骰子
 function tryShakeCupOnTap() {
-  if (!canActThisTurn()) return;
-  if (state.shakesThisRound >= 1) return setStatus('本局骰子已摇定，不能一直重摇');
+  if (state.phase !== 'game') return;
+  if (state.cupLift > 0.05) { applyCupLift(0); return; }
+  const myTurn = state.turnPlayerId === state.myId
+    && !state.turnEnded && !state.roundOpened && !state.openTargeting;
+  if (!myTurn || state.shakesThisRound >= 1) {
+    if (state.openTargeting) return;
+    toggleLiftCup();
+    return;
+  }
   state.shakesThisRound++;
   applyCupLift(0); // 盖回盅再摇
   shakeCup();
@@ -1003,7 +1026,12 @@ function updateBidStatus() {
   if (state.roundOpened) {
     const lines = (state.settlement || []).map(item => {
       const loser = state.players.find(player => player.id === item.loserId);
-      return `开${item.name}：喊${item.count}个${item.face}点，全场${item.total}个 → ${loser?.name || '玩家'}输`;
+      const tags = [];
+      if (item.zhai) tags.push('斋');
+      if (item.leopard) tags.push(`豹子${item.leopardPlayers?.length ? '·' + item.leopardPlayers.join('/') : ''}`);
+      const tagText = tags.length ? `（${tags.join('，')}）` : '';
+      const drinkText = item.extraCups ? `；酒鬼：额外罚 ${item.extraCups} 杯` : '';
+      return `开${item.name}：喊${item.count}个${item.face}点${tagText}，全场${item.total}个 → ${loser?.name || '玩家'}输${drinkText}`;
     });
     if (lines.length) setStatus(lines.join('；'));
     $('#boardStat').textContent = (state.settlement || [])
@@ -1029,6 +1057,9 @@ function updateBidStatus() {
     hint = '轮到你：先选定个数和点数，喊完点“结束本轮”';
   }
   $('#bidStatus').textContent = `${state.zhai ? '斋 · ' : ''}${hint}`;
+  $('#boardStat').textContent = previous
+    ? `${bidder ? bidder.name : '上家'}：${previous.count} 个 ${previous.face} 点${previous.zhai ? '（斋）' : ''}`
+    : (myTurn ? '轮到你喊数' : `${turnPlayer ? turnPlayer.name : '其他玩家'} 先喊数`);
 }
 
 // ---------- 房间与实时同步 ----------
@@ -1178,6 +1209,9 @@ async function setMyRole(roleId) {
   } catch (error) {
     setRoomTip(error.message);
     setStatus(error.message);
+    state.role = state.players[0]?.role || null;
+    syncLobbyAvatar();
+    syncRoleCardSelection();
   }
 }
 
@@ -1296,6 +1330,7 @@ function applySnapshot(snapshot) {
     updateSeats();
     updatePlayerStatus();
     updateLobbyControls();
+    syncRoleCardSelection();
   } else {
     $('#setupScreen').hidden = true;
     $('#gameScreen').classList.add('active');
@@ -1371,8 +1406,9 @@ function updateSeats() {
     if (player) {
       seatEl.className = `seat occupied ${player.host ? 'host' : ''}`;
       const role = player.role;
-      const avatar = role?.img
-        ? `<img src="${role.img}" alt="${player.name || ''}">`
+      const art = role?.avatar || role?.img;
+      const avatar = art
+        ? `<img src="${art}" alt="${player.name || ''}">`
         : `<span class="avatar-question">?</span>`;
       seatEl.innerHTML = `<span class="seat-avatar">${avatar}</span>`;
     } else {
@@ -1389,8 +1425,9 @@ function updatePlayerStatus() {
   const container = $('#playerStatus');
   container.innerHTML = state.players.slice(0, 6).map(p => {
     const role = p.role;
-    const avatar = role?.img
-      ? `<img src="${role.img}" alt="${p.name}" draggable="false">`
+    const art = role?.avatar || role?.img;
+    const avatar = art
+      ? `<img src="${art}" alt="${p.name}" draggable="false">`
       : `<span class="avatar-question">?</span>`;
     const badge = p.host
       ? '房主'
@@ -1404,6 +1441,14 @@ function updatePlayerStatus() {
         <div class="status-ready">${badge}</div>
       </div>`;
   }).join('');
+}
+
+// 大厅角色卡高亮：以服务端快照为准
+function syncRoleCardSelection() {
+  const roleId = state.role?.id;
+  document.querySelectorAll('#roleCards .role-card[data-role]').forEach(card => {
+    card.classList.toggle('selected', Boolean(roleId) && card.dataset.role === roleId);
+  });
 }
 
 // 大厅按钮与提示：只有房主且全员准备才能开始
@@ -1450,41 +1495,13 @@ async function startNextRound() {
   }
 }
 
-function toggleRoundManager() {
-  const panel = $('#roundManager');
-  panel.hidden = !panel.hidden;
-  if (!panel.hidden) populateRoundManager();
-}
-
-function populateRoundManager() {
-  const me = state.players[0];
-  if (!me) return;
-  const playerSelect = $('#managerPlayer');
-  const roleSelect = $('#managerRole');
-  playerSelect.innerHTML = `<option value="${me.id}">${me.name}（我）</option>`;
-  roleSelect.innerHTML = ROLES.map(role => `<option value="${role.id}">${role.name}</option>`).join('');
-  roleSelect.value = me.nextRoleId || me.role?.id || ROLES[0].id;
-  $('#managerStatus').textContent = '联机模式下只能调整自己的下一局角色。';
-}
-
-function saveNextRoleSelection() {
-  const roleId = $('#managerRole').value;
-  const role = ROLES.find(item => item.id === roleId);
-  if (!role) {
-    $('#managerStatus').textContent = '角色选择无效';
-    return;
-  }
-  setMyRole(roleId);
-  $('#managerStatus').textContent = `已选择下一局切换为${role.name}；本局不变`;
-}
-
 function syncPlayerRoleDisplays() {
   const me = state.players[0];
   if (me) {
     const role = me.role || ROLES[0];
-    $('#selfAvatar').src = role.img;
+    $('#selfAvatar').src = role.avatar || role.img;
     $('#currentRole').textContent = role.name;
-    $('#skillBtn').textContent = role.id === 'GAMBLER' ? '重摇' : role.id === 'PEEKER' ? '窥子' : '技能';
+    $('#skillBtn').textContent = skillButtonLabel(role.id);
   }
   updateSeats();
 }
@@ -1504,19 +1521,19 @@ function renderGamePlayers() {
       ? `<span class="tile-dice revealed" title="共${dice.length}颗骰子"><span class="tile-dice-count">${dice.length}颗</span>${dice.map(d => miniDieHtml(d)).join('')}</span>`
       : `<span class="tile-dice">🎲 ×${diceCount}</span>`;
     const peekFace = state.peekedPlayerId === p.id ? state.peekedFace : 0;
-    const peekMarker = peekFace
-      ? `<div class="peek-marker" title="窥骰结果：${peekFace} 点数量最多（仅你可见）"><span class="peek-marker-label">窥</span>${miniDieHtml(peekFace)}</div>`
+    const peekHint = peekFace
+      ? `<span class="peek-hint" title="窥骰结果，仅你可见">窥·${peekFace}点最多</span>`
       : '';
     return `
       <div class="player-tile ${isTurn ? 'turn' : ''}" data-player-id="${p.id}">
         <div class="tile-avatar-wrap">
-          <div class="tile-avatar">${role.img ? `<img src="${role.img}" alt="${p.name}">` : `<span>${role.icon}</span>`}</div>
-          ${peekMarker}
+          <div class="tile-avatar">${(role.avatar || role.img) ? `<img src="${role.avatar || role.img}" alt="${p.name}">` : `<span>${role.icon}</span>`}</div>
         </div>
         <div class="tile-meta">
           <span class="tile-name">${p.name}</span>
           <span class="tile-role">${role.name}</span>
           ${diceField}
+          ${peekHint}
         </div>
       </div>`;
   };

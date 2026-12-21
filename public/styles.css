@@ -319,7 +319,7 @@ body:before{
   text-align:center;text-shadow:0 1px 3px #160d08;
   overflow:hidden;z-index:2;
 }
-.role-card-human[data-role="YAO_JI"] .role-name,.role-card-human[data-role="JESTER"] .role-name{color:#5a2114}
+.role-card-human[data-role="YAO_JI"] .role-name,.role-card-human[data-role="JESTER"] .role-name,.role-card-human[data-role="DRUNKARD"] .role-name{color:#5a2114}
 .role-card-human[data-role="ECHO"] .role-name,.role-card-human[data-role="GAMBLER"] .role-name{color:#16402e}
 .role-card-human[data-role="BLIND"] .role-name,.role-card-human[data-role="PEEKER"] .role-name{color:#172b47}
 
@@ -786,23 +786,11 @@ body:before{
   box-shadow:0 0 0 2px rgba(122,86,32,.45),0 4px 10px var(--shadow);
 }
 .tile-avatar-wrap{position:relative;flex:none;display:flex;align-items:center;justify-content:center}
-/* 窥子专属：被窥探玩家头像下方的“最多点数”骰子标记（仅本机渲染，不广播） */
-.peek-marker{
-  position:absolute;
-  left:50%;top:calc(100% + 4px);
-  transform:translateX(-50%);
-  display:flex;align-items:center;gap:3px;
-  padding:2px 5px;
-  border-radius:999px;
-  background:linear-gradient(180deg,rgba(56,36,17,.97),rgba(20,12,6,.97));
-  border:1px solid var(--brass-light);
-  box-shadow:0 0 0 2px rgba(30,18,8,.65),0 3px 8px rgba(0,0,0,.7),0 0 12px rgba(227,187,98,.42);
-  white-space:nowrap;pointer-events:none;z-index:9;
-  animation:peekPop .28s ease-out both;
+/* 窥子专属：被窥探玩家信息以文字显示在角色名下方，不再悬浮骰子 */
+.peek-hint{
+  font-size:9px;line-height:1.2;color:#f0c987;
+  white-space:nowrap;letter-spacing:0;
 }
-.peek-marker-label{font-size:8px;font-weight:700;line-height:1;color:var(--brass-light);font-family:var(--western)}
-.peek-marker .tile-die.mini-die{width:16px;height:16px;padding:2px}
-@keyframes peekPop{from{opacity:0;transform:translateX(-50%) translateY(-4px) scale(.8)}to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
 .tile-avatar img{width:100%;height:100%;object-fit:cover;object-position:center 34%;display:block}
 .tile-avatar span{width:100%;height:100%;display:grid;place-items:center;color:var(--brass-light);font-size:25px;background:radial-gradient(circle at 35% 30%,#77552f,#2b1b10 76%)}
 .tile-meta{display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -1108,7 +1096,6 @@ body:before{
   gap:8px;
   z-index:6;
 }
-.board-actions .manage-btn{position:static;min-height:30px;max-width:74px;padding:0 7px;font-size:9px}
 .board-actions .turn-end-btn{width:82px;min-height:32px;padding:0 4px}
 .board-actions .next-round-btn{width:82px;min-height:32px;padding:0 4px;font-size:10px}
 .skill-btn{
@@ -1123,7 +1110,7 @@ body:before{
   box-shadow:0 4px 10px var(--shadow),inset 0 1px 0 rgba(255,225,160,.2);
 }
 .skill-btn.active{border-color:var(--brass-light);box-shadow:0 0 12px var(--glow)}
-.turn-end-btn,.next-round-btn,.manage-btn{
+.turn-end-btn,.next-round-btn{
   min-height:34px;padding:0 10px;border:1px solid var(--brass);
   border-radius:8px;background:linear-gradient(180deg,#6b4a2e,#33220f);
   color:var(--paper);font-weight:700;cursor:pointer;box-shadow:0 3px 8px var(--shadow);
@@ -1131,20 +1118,6 @@ body:before{
 .turn-end-btn{font-size:10px;white-space:nowrap}
 .turn-end-btn:disabled,.skill-btn:disabled,.zhai-btn:disabled,.open-btn:disabled,.step-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
 .next-round-btn{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e}
-.manage-btn{position:absolute;left:12px;top:52px;z-index:8;font-size:11px}
-.round-manager{
-  position:absolute;left:12px;top:94px;z-index:20;width:min(270px,44vw);
-  padding:12px;display:grid;gap:9px;color:var(--paper);
-  background:rgba(25,16,10,.96);border:2px solid var(--brass);border-radius:10px;
-  box-shadow:0 8px 22px rgba(0,0,0,.75)
-}
-.round-manager[hidden]{display:none}
-.round-manager h2{margin:0;color:var(--brass-light);font-size:14px}
-.round-manager label{display:grid;gap:4px;font-size:11px}
-.round-manager select,.round-manager button{min-height:32px;border-radius:5px}
-.round-manager select{background:#21160f;color:var(--paper);border:1px solid var(--brass-dark);padding:4px}
-.round-manager button{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border:1px solid var(--brass-light);font-weight:700}
-#managerStatus{font-size:10px;color:var(--brass-light);line-height:1.4}
 /* 开盅数量确认弹层（手机点击式） */
 .open-confirm{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:22;
@@ -1292,8 +1265,6 @@ body:before{
     flex-direction:row;flex-wrap:wrap;justify-content:center;width:100%;gap:8px;
   }
   .exit-btn{left:auto;right:6px;top:6px;width:30px;height:30px}
-  .manage-btn{left:auto;right:46px;top:8px}
-  .round-manager{left:6px;top:42px;width:min(300px,86vw)}
   .skill-notice{top:32%;max-width:calc(100vw - 24px);font-size:12px}
 }
 
@@ -1320,8 +1291,6 @@ body:before{
   .board-actions .multi-open-btn{width:72px;min-height:22px;font-size:9px}
   .board-actions .turn-end-btn,.board-actions .next-round-btn{width:72px;min-height:26px;font-size:9px}
   .exit-btn{left:6px;top:6px;width:28px;height:28px}
-  .manage-btn{left:6px;top:40px;min-height:24px;font-size:9px}
-  .round-manager{left:6px;top:70px;width:min(240px,52vw)}
   .skill-notice{top:84px;font-size:11px;padding:5px 14px}
 }
 
@@ -1378,8 +1347,6 @@ html{-webkit-text-size-adjust:100%}
   .board-actions .open-btn{width:66px;height:66px;font-size:24px}
   .board-actions .multi-open-btn{width:70px;min-height:24px;font-size:9px}
   .board-actions .turn-end-btn,.board-actions .next-round-btn{width:70px;min-height:28px;font-size:9px}
-  .manage-btn{left:7px;top:48px;min-height:28px;font-size:10px}
-  .round-manager{left:7px;top:82px;width:min(240px,56vw)}
 }
 
 @media(min-width:620px){
@@ -1397,11 +1364,6 @@ html{-webkit-text-size-adjust:100%}
   .role-card-human .role-name{font-size:clamp(9px,1vw,12px)}
   .role-card-human .role-ability{font-size:clamp(7px,.8vw,10px)}
   .role-card-human .role-effect{font-size:clamp(6px,.68vw,8px)}
-}
-
-/* 竖屏手机：管理按钮放到右上角，避免压住标题与玩家卡 */
-@media (orientation:portrait) and (max-width:619px){
-  .manage-btn{left:auto;right:46px;top:10px}
 }
 
 /* 手机大厅：准备 / 开始按钮固定在底部，避免被长页面藏到屏幕外 */
