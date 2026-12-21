@@ -754,7 +754,8 @@ function updateSelfDiceDisplay(revealed = areDiceRevealed()) {
   const me = state.players[0];
   const selfDice = $('#selfDice');
   if (!selfDice || !me) return;
-  const hidden = me.role?.id === 'BLIND' && !revealed;
+  // 盲者：开盅结算前一律隐藏自己的骰子，揭开骰盅也不能在信息栏泄露点数
+  const hidden = me.role?.id === 'BLIND' && !state.roundOpened;
   const dice = me.dice || [];
   if (hidden) {
     selfDice.textContent = '骰子已隐藏';
