@@ -326,9 +326,45 @@ function bindEvents() {
   $('#openConfirmOk').addEventListener('click', confirmOpenChallenge);
   $('#openConfirmCancel').addEventListener('click', () => { exitOpenTargeting(); setStatus('已取消开盅'); });
   $('#nextRoundBtn').addEventListener('click', startNextRound);
+  $('#fullscreenBtn').addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', syncFullscreenButton);
+  document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
 
   // 交互式骰盅：向上拖动揭开（自己决定揭开多少）、向下拖回盖上；轻点则摇骰
   bindCupDrag();
+}
+
+// 全屏 / 最大化：手机横屏时隐藏浏览器地址栏与底部工具栏
+function syncFullscreenButton() {
+  const button = $('#fullscreenBtn');
+  if (!button) return;
+  const active = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  button.textContent = active ? '退出' : '全屏';
+  button.title = active ? '退出全屏' : '全屏（隐藏浏览器工具栏）';
+  button.setAttribute('aria-label', button.title);
+}
+
+async function toggleFullscreen() {
+  const root = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
+      return;
+    }
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request) throw new Error('fullscreen unsupported');
+    await request.call(root, { navigationUI: 'hide' });
+    // 已经横屏游玩时尝试锁定横屏；不支持或拒绝都不影响全屏
+    if (window.matchMedia('(orientation:landscape)').matches && screen.orientation?.lock) {
+      try { await screen.orientation.lock('landscape'); } catch (_) {}
+    }
+  } catch (_) {
+    setStatus('当前浏览器不支持网页全屏：可用浏览器菜单开启全屏，或把游戏“添加到主屏幕”后打开');
+    window.scrollTo(0, 1);
+  } finally {
+    syncFullscreenButton();
+  }
 }
 
 function activateRoleSkill() {

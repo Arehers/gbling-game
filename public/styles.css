@@ -1222,6 +1222,26 @@ body:before{
 }
 .exit-btn:hover{color:var(--paper);border-color:var(--brass)}
 
+/* 全屏按钮（棋盘左上、退出按钮旁）：最大化画面，避开浏览器页脚 */
+.fullscreen-btn{
+  position:absolute;
+  left:52px;top:10px;
+  width:40px;height:34px;
+  border:2px solid var(--brass-dark);
+  border-radius:8px;
+  background:var(--wood-dark);
+  color:var(--brass-light);
+  font-size:11px;font-weight:700;
+  cursor:pointer;
+  z-index:7;
+}
+.fullscreen-btn:hover{color:var(--paper);border-color:var(--brass)}
+
+/* 横屏时给底部操作区让出 Home 指示条等安全区 */
+@media(orientation:landscape){
+  .player-self,.bid-panel,.board-actions{margin-bottom:env(safe-area-inset-bottom,0px)}
+}
+
 /* 竖屏：对局页改为纵向棋盘，不再强制旋转手机 */
 @media(orientation:portrait){
   .game-screen{overflow:hidden}
@@ -1265,6 +1285,7 @@ body:before{
     flex-direction:row;flex-wrap:wrap;justify-content:center;width:100%;gap:8px;
   }
   .exit-btn{left:auto;right:6px;top:6px;width:30px;height:30px}
+  .fullscreen-btn{left:auto;right:44px;top:6px;width:36px;height:30px;font-size:10px}
   .skill-notice{top:32%;max-width:calc(100vw - 24px);font-size:12px}
 }
 
@@ -1291,6 +1312,7 @@ body:before{
   .board-actions .multi-open-btn{width:72px;min-height:22px;font-size:9px}
   .board-actions .turn-end-btn,.board-actions .next-round-btn{width:72px;min-height:26px;font-size:9px}
   .exit-btn{left:6px;top:6px;width:28px;height:28px}
+  .fullscreen-btn{left:42px;top:6px;width:36px;height:28px;font-size:10px}
   .skill-notice{top:84px;font-size:11px;padding:5px 14px}
 }
 
