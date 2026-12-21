@@ -151,9 +151,11 @@ function snapshotFor(room, viewerId) {
     maxPlayers: GameCore.MAX_PLAYERS,
     players: ordered.map((player, index) => {
       const bonus = player.bonusSixes || 0;
-      const dice = player.id === viewerId || room.opened
-        ? [...player.dice, ...Array(bonus).fill(6)]
-        : null;
+      // 未摇骰不下发点数；盲者开盅前连自己也不能收到点数，避免前端或控制台泄露
+      const canSeeDice = room.opened || (
+        player.id === viewerId && room.rolled.has(player.id) && player.roleId !== 'BLIND'
+      );
+      const dice = canSeeDice ? [...player.dice, ...Array(bonus).fill(6)] : null;
       return {
         id: player.id,
         name: player.name,

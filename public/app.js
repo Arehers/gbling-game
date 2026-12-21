@@ -47,6 +47,7 @@ const state = {
   settlement: null,
   flightToken: 0,
   shakesThisRound: 0,
+  selfRolled: false,
   isHost: false,
   turnPlayerId: null,
   lastNoticeId: 0,
@@ -785,18 +786,21 @@ function areDiceRevealed() {
   return state.roundOpened;
 }
 
-// 统一更新自己骰子栏；盲目者仅在开盅阶段显示
+// 统一更新自己骰子栏：未摇骰不显示；盲者仅在开盅阶段显示
 function updateSelfDiceDisplay(revealed = areDiceRevealed()) {
   const me = state.players[0];
   const selfDice = $('#selfDice');
   if (!selfDice || !me) return;
   // 盲者：开盅结算前一律隐藏自己的骰子，揭开骰盅也不能在信息栏泄露点数
-  const hidden = me.role?.id === 'BLIND' && !state.roundOpened;
-  const dice = me.dice || [];
-  if (hidden) {
+  if (me.role?.id === 'BLIND' && !state.roundOpened) {
     selfDice.textContent = '骰子已隐藏';
     return;
   }
+  if (!state.roundOpened && !state.selfRolled) {
+    selfDice.textContent = '尚未摇骰';
+    return;
+  }
+  const dice = me.dice || [];
   selfDice.innerHTML = `<span class="self-dice-count">${dice.length}颗</span>${dice.map(d => miniDieHtml(d)).join('')}`;
 }
 
@@ -945,7 +949,7 @@ function applyCupLift(lift, instant = false) {
   const plate = $('#dicePlate');
   const scene = document.querySelector('.dice-scene');
   const me = state.players[0];
-  const blindHidden = me && me.role && me.role.id === 'BLIND' && !state.roundOpened;
+  const diceHidden = !state.roundOpened && (!state.selfRolled || me?.role?.id === 'BLIND');
 
   if (cup) {
     cup.classList.remove('lifted', 'shaking');
@@ -954,7 +958,7 @@ function applyCupLift(lift, instant = false) {
   }
   if (plate) {
     // 骰盘从揭开 10% 开始显现，到 60% 完全清晰
-    const reveal = blindHidden ? 0 : Math.max(0, Math.min(1, (l - 0.1) / 0.5));
+    const reveal = diceHidden ? 0 : Math.max(0, Math.min(1, (l - 0.1) / 0.5));
     plate.style.transition = instant ? 'none' : '';
     plate.style.opacity = reveal.toFixed(3);
   }
@@ -1310,6 +1314,7 @@ function resetLocalRoom() {
     lastNoticeId: 0,
     lastSelfResult: '',
     shakesThisRound: 0,
+    selfRolled: false,
     cupLift: 0,
     diceLayout: null
   });
@@ -1351,6 +1356,7 @@ function applySnapshot(snapshot) {
   if (me) {
     state.role = me.role || state.role;
     state.current = state.players.findIndex(player => player.id === state.turnPlayerId);
+    state.selfRolled = Boolean(snapshot.selfRolled);
     state.shakesThisRound = snapshot.selfRolled ? 1 : 0;
     state.peekedPlayerId = snapshot.selfPeek?.targetId || null;
     state.peekedFace = snapshot.selfPeek?.face || null;
@@ -1395,8 +1401,10 @@ function applySnapshot(snapshot) {
       state.turnEnded = false;
       if (state.openTargeting) exitOpenTargeting();
       if (state.activeSkill) exitTargetingMode();
-      // 轮到我时把喊数步进器对齐到上家喊数，之后不再被其他快照重置
+      // 轮到我对齐上家喊数，并复位上一回合遗留的斋状态
       if (state.turnPlayerId === state.myId && snapshot.bid) {
+        state.zhai = false;
+        $('#zhaiBtn').classList.remove('on');
         state.bidCount = snapshot.bid.count;
         state.bidFace = snapshot.bid.face;
         $('#bidCount').textContent = String(state.bidCount);
@@ -1613,11 +1621,17 @@ function simulateDiceSettle(count) {
   });
 }
 
-// 渲染托盘里的 5 颗 3D 骰子：按物理散落的坐标和角度摆放 CSS 立方体
+// 渲染托盘里的 3D 骰子：未摇骰为空，盲者开盅前为空，不再用假点数填充
 function renderDicePlate() {
   const me = state.players[0];
-  const dice = (me && me.dice && me.dice.length) ? me.dice : [1, 2, 3, 4, 5];
+  const canSeeDice = state.roundOpened || (state.selfRolled && me?.role?.id !== 'BLIND');
+  const dice = canSeeDice && Array.isArray(me?.dice) ? me.dice : [];
   const plate = $('#dicePlate');
+  if (!dice.length) {
+    if (plate) plate.innerHTML = '';
+    state.diceLayout = null;
+    return;
+  }
   const tray = document.querySelector('.dice-tray');
   const w = (tray && tray.clientWidth) || 150;
   const h = (tray && tray.clientHeight) || 42;
