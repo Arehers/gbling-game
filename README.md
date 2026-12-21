@@ -49,16 +49,26 @@ PORT=8080 node server.js
 - `POST /api/rooms/:code/action`：`{ playerId, token, type }`，`type` 为 `roll`、`bid`（带 `count`、`face`）、`open`（带 `claims`）、`skill`（带 `face` 或 `targetId`）。
 - `POST /api/rooms/:code/leave`：离开房间。
 
-## 线上托管
+## 线上地址
 
-服务只依赖 Node 内置模块，任意支持 Node 的平台都能跑，监听 `0.0.0.0` 并使用平台注入的 `PORT`。
+当前部署在 Railway：
 
-### Render（最简单，免费额度）
+https://gbling-game-production.up.railway.app
+
+手机用流量或任意 Wi-Fi 都能打开。代码仓库 `Arehers/gbling-game`，推送到 `main` 后 Railway 会自动重新部署。
+
+### Railway 部署步骤
+
+1. 登录 railway.com → New Project → Deploy from GitHub repo → 选择 `Arehers/gbling-game`。
+2. 自动识别 Node，启动命令 `npm start`，端口读取平台注入的 `PORT`。
+3. 服务 Settings → Networking → Generate Domain，得到公网 HTTPS 地址。
+
+### Render 部署（备选）
 
 1. 把项目推到 GitHub。
 2. Render 控制台 New → Web Service，选择仓库。
 3. Runtime 选 Node，Build Command 留空或 `npm install`，Start Command 填 `npm start`。
-4. 部署完成后用 `https://<服务名>.onrender.com` 访问，手机直接打开即可。
+4. 部署完成后用 `https://<服务名>.onrender.com` 访问。
    仓库里的 `render.yaml` 可直接用于 Blueprint 部署。
 
 ### Railway / Fly.io / 云服务器
@@ -73,6 +83,7 @@ docker run -d -p 80:8080 -e PORT=8080 --name dice-tavern dice-tavern
 
 ### 注意
 
-- 房间在内存中，平台重启或缩容会清空；免费实例休眠后首个请求会慢几秒。
-- 若平台要求 HTTPS，邀请链接会自动使用当前访问域名，无需改代码。
+- Railway 免费试用额度用完后需要绑定支付方式或更换平台。
+- 房间在内存中，平台重启或重新部署会清空；免费实例休眠后首个请求会慢几秒。
+- 邀请链接会自动使用当前访问域名，无需改代码。
 - 想长期保存战绩/房间，需要自行接数据库，目前未包含。
