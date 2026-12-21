@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1512">
+  <title>骰盅大乱斗</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="saloon-room" id="setupScreen">
+    <!-- 顶部标题 -->
+    <header class="saloon-header">
+      <h1>酒馆大厅</h1>
+      <small>骰盅大乱斗</small>
+    </header>
+
+    <!-- 房间号输入 -->
+    <section class="room-entry">
+      <label>玩家昵称</label>
+      <input type="text" class="name-input" id="nameInput" placeholder="输入你的昵称" maxlength="12" autocomplete="nickname">
+      <label>输入房间号</label>
+      <div class="room-input-group">
+        <input type="text" class="room-input" id="roomInput" placeholder="6 位房间号" maxlength="6" inputmode="numeric">
+        <button class="saloon-btn primary" id="joinRoom">进入</button>
+      </div>
+      <button class="saloon-btn secondary room-create-btn" id="createRoom">开新房间</button>
+      <div class="room-share" id="roomShare" hidden>
+        <span>房间号 <b id="shareCode">------</b></span>
+        <button class="saloon-btn secondary" id="copyInvite">复制邀请链接</button>
+      </div>
+      <p class="room-tip" id="roomTip">有房间号就点“进入”，没有就开新房间。</p>
+    </section>
+
+    <!-- 主布局：左侧角色 + 中间桌子 + 右侧状态 -->
+    <section class="saloon-layout">
+      <!-- 左侧角色选择 -->
+      <aside class="role-panel">
+        <div class="role-panel-title">选择角色</div>
+        <div class="role-cards" id="roleCards"></div>
+      </aside>
+
+      <!-- 中间赌桌区域 -->
+      <div class="table-area">
+        <!-- 房间号显示牌 -->
+        <div class="room-sign">
+          <div class="room-label">候客室 · 房间号</div>
+          <div class="room-number" id="roomDisplay">----</div>
+        </div>
+
+        <!-- 西部赌桌 -->
+        <div class="poker-table">
+          <!-- 桌面装饰：筹码 / 扑克 / 骰盅 -->
+          <div class="table-decor decor-chips" aria-hidden="true">
+            <span class="chip chip-red"></span>
+            <span class="chip chip-blue"></span>
+            <span class="chip chip-gold"></span>
+          </div>
+          <div class="table-decor decor-cards" aria-hidden="true">
+            <span class="card card-a">A</span>
+            <span class="card card-k">K</span>
+          </div>
+          <div class="table-decor decor-cup" aria-hidden="true">🎲</div>
+
+          <div class="player-seats" id="playerSeats"></div>
+          <div class="table-center">
+            <div class="table-center-text" id="tableHint">等待玩家加入...</div>
+          </div>
+        </div>
+
+        <!-- 玩家准备状态：圆形人物头像 + 昵称 + 准备状态，不展示整张角色卡 -->
+        <div class="player-status" id="playerStatus"></div>
+
+        <!-- 操作按钮 -->
+        <div class="action-bar">
+          <button class="saloon-btn secondary" id="readyBtn">准备</button>
+          <button class="saloon-btn primary" id="startBtn" disabled>开始对局</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 游戏对局页面（横屏） -->
+  <main class="game-screen" id="gameScreen">
+    <!-- 竖屏提示 -->
+    <div class="rotate-hint">
+      <div class="rotate-icon">↻</div>
+      <div class="rotate-title">请横屏游玩</div>
+      <div class="rotate-sub">旋转手机以获得最佳体验</div>
+    </div>
+
+    <!-- 横屏棋盘 -->
+    <div class="game-board" id="gameBoard">
+      <!-- 顶部木牌：局数 / 统计 -->
+      <div class="board-sign">
+        <div class="board-round" id="roundLabel">第 1 局</div>
+        <div class="board-stat" id="boardStat">等待轮次操作</div>
+      </div>
+
+      <!-- 技能发动提示：5 秒后渐隐 -->
+      <div class="skill-notice" id="skillNotice" hidden>
+        <span class="skill-notice-star">✦</span>
+        <span id="skillNoticeText"></span>
+      </div>
+
+      <!-- 顶部两个玩家 -->
+      <div class="players-top" id="playersTop"></div>
+
+      <!-- 左侧一个玩家 -->
+      <div class="player-flank player-flank-left" id="playerLeft"></div>
+
+      <!-- 右侧一个玩家 -->
+      <div class="player-flank player-flank-right" id="playerRight"></div>
+
+      <!-- 中央：骰盅倒扣在托盘上，摇完后揭盅露出托盘里的 5 颗骰子 -->
+      <div class="board-center">
+        <div class="dice-scene" id="diceScene">
+          <!-- 托盘（底层）：5 颗骰子装在里面 -->
+          <div class="dice-tray">
+            <div class="dice-plate" id="dicePlate"></div>
+          </div>
+          <!-- 骰盅（上层）：上窄下宽皮革盅身 + 圆盖球钮 + 上下金雕花带 -->
+          <div class="dice-cup-main" id="diceCup" title="点击摇骰">
+            <div class="cup-anim" id="cupAnim">
+              <svg viewBox="0 0 200 240" width="158" height="190" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <!-- 盅身圆柱曲面：暗缘 → 皮面亮带 → 暗部 → 右侧轮廓反光 -->
+                  <linearGradient id="bodyCurve" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#050403"/>
+                    <stop offset="0.08" stop-color="#1b130c"/>
+                    <stop offset="0.20" stop-color="#6a5237"/>
+                    <stop offset="0.29" stop-color="#8a6b4a"/>
+                    <stop offset="0.40" stop-color="#4a3523"/>
+                    <stop offset="0.56" stop-color="#170f0a"/>
+                    <stop offset="0.74" stop-color="#070504"/>
+                    <stop offset="0.88" stop-color="#3a291b"/>
+                    <stop offset="0.95" stop-color="#5e452c"/>
+                    <stop offset="1" stop-color="#110b07"/>
+                  </linearGradient>
+                  <!-- 纵向环境光：上亮下暗 -->
+                  <linearGradient id="bodyShade" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#fff" stop-opacity="0.16"/>
+                    <stop offset="0.28" stop-color="#fff" stop-opacity="0.02"/>
+                    <stop offset="0.55" stop-color="#000" stop-opacity="0.16"/>
+                    <stop offset="1" stop-color="#000" stop-opacity="0.62"/>
+                  </linearGradient>
+                  <!-- 左前受光面纵向高光条 -->
+                  <linearGradient id="sheen" x1="0" y1="58" x2="0" y2="212" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#ffe9c4" stop-opacity="0"/>
+                    <stop offset="0.2" stop-color="#ffe9c4" stop-opacity="0.38"/>
+                    <stop offset="0.55" stop-color="#ffe9c4" stop-opacity="0.17"/>
+                    <stop offset="1" stop-color="#ffe9c4" stop-opacity="0"/>
+                  </linearGradient>
+                  <!-- 右侧轮廓反光 -->
+                  <linearGradient id="rimLight" x1="0" y1="58" x2="0" y2="206" gradientUnits="userSpaceOnUse">
+                    <stop offset="0" stop-color="#f0d6a8" stop-opacity="0.1"/>
+                    <stop offset="0.42" stop-color="#f0d6a8" stop-opacity="0.55"/>
+                    <stop offset="1" stop-color="#f0d6a8" stop-opacity="0.12"/>
+                  </linearGradient>
+                  <!-- 金带金属反光：多段明暗交替模拟圆柱高光 -->
+                  <linearGradient id="goldCurve" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#463010"/>
+                    <stop offset="0.07" stop-color="#b8893a"/>
+                    <stop offset="0.17" stop-color="#fff1c2"/>
+                    <stop offset="0.27" stop-color="#c9993f"/>
+                    <stop offset="0.40" stop-color="#6b4a15"/>
+                    <stop offset="0.55" stop-color="#9a7226"/>
+                    <stop offset="0.64" stop-color="#ffecb0"/>
+                    <stop offset="0.72" stop-color="#b8862f"/>
+                    <stop offset="0.86" stop-color="#5c3f12"/>
+                    <stop offset="0.94" stop-color="#c69a48"/>
+                    <stop offset="1" stop-color="#3f2a0c"/>
+                  </linearGradient>
+                  <radialGradient id="goldHot" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#fffbe6" stop-opacity="0.95"/>
+                    <stop offset="0.45" stop-color="#ffe9a8" stop-opacity="0.45"/>
+                    <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+                  </radialGradient>
+                  <!-- 盖顶面皮面 -->
+                  <radialGradient id="lidTop" cx="34%" cy="22%" r="84%">
+                    <stop offset="0" stop-color="#6d573d"/>
+                    <stop offset="0.5" stop-color="#2e2016"/>
+                    <stop offset="1" stop-color="#090604"/>
+                  </radialGradient>
+                  <!-- 盖侧壁皮革 -->
+                  <linearGradient id="lidEdge" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#070504"/>
+                    <stop offset="0.22" stop-color="#3e2e1f"/>
+                    <stop offset="0.40" stop-color="#241810"/>
+                    <stop offset="0.68" stop-color="#120c08"/>
+                    <stop offset="0.86" stop-color="#4a3826"/>
+                    <stop offset="1" stop-color="#070504"/>
+                  </linearGradient>
+                  <!-- 球钮 -->
+                  <radialGradient id="knobSphere" cx="32%" cy="26%" r="78%">
+                    <stop offset="0" stop-color="#f0d9b0"/>
+                    <stop offset="0.24" stop-color="#a07c54"/>
+                    <stop offset="0.62" stop-color="#44301d"/>
+                    <stop offset="0.88" stop-color="#1a110a"/>
+                    <stop offset="1" stop-color="#080504"/>
+                  </radialGradient>
+                  <!-- 接触阴影 -->
+                  <radialGradient id="groundShadow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0" stop-color="#000" stop-opacity="0.78"/>
+                    <stop offset="0.58" stop-color="#000" stop-opacity="0.4"/>
+                    <stop offset="1" stop-color="#000" stop-opacity="0"/>
+                  </radialGradient>
+                  <!-- 皮革纹理 -->
+                  <pattern id="leatherTex" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+                    <path d="M0 3.5 L7 3.5" stroke="#fff" stroke-opacity="0.055" stroke-width="0.6"/>
+                    <circle cx="2" cy="1" r="0.55" fill="#000" fill-opacity="0.34"/>
+                    <circle cx="5" cy="5" r="0.55" fill="#000" fill-opacity="0.34"/>
+                  </pattern>
+                  <!-- 金带叶纹雕花 -->
+                  <pattern id="bandMotif" width="24" height="22" patternUnits="userSpaceOnUse">
+                    <path d="M12 3 C18 9 18 16 12 21 C6 16 6 9 12 3 Z" fill="none" stroke="#fff0c4" stroke-opacity="0.88" stroke-width="1"/>
+                    <path d="M12 6 L12 18 M12 11 L7 9 M12 11 L17 9 M12 15 L8 13 M12 15 L16 13" stroke="#fff0c4" stroke-opacity="0.72" stroke-width="0.7" fill="none"/>
+                  </pattern>
+                  <filter id="blur1" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1"/></filter>
+                  <filter id="blur2" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2"/></filter>
+                  <clipPath id="bodyClip"><path d="M32 58 C32 105 20 158 10 206 Q100 226 190 206 C180 158 168 105 168 58 Z"/></clipPath>
+                  <clipPath id="topBandClip"><path d="M32 66 Q100 82 168 66 L169 84 Q100 100 31 84 Z"/></clipPath>
+                  <clipPath id="bandClip"><path d="M18 156 Q100 178 182 156 L190 204 Q100 226 10 204 Z"/></clipPath>
+                </defs>
+                <g id="cupGroup">
+                  <!-- 接触阴影：盅坐在托盘上的投影 -->
+                  <ellipse cx="100" cy="210" rx="96" ry="17" fill="url(#groundShadow)"/>
+                  <!-- 盅身：上窄下宽圆台，曲面明暗 + 纵向光 + 皮革纹理 -->
+                  <path id="cupBodyShape" d="M32 58 C32 105 20 158 10 206 Q100 226 190 206 C180 158 168 105 168 58 Z" fill="url(#bodyCurve)" stroke="#050403" stroke-width="1.5"/>
+                  <path d="M32 58 C32 105 20 158 10 206 Q100 226 190 206 C180 158 168 105 168 58 Z" fill="url(#bodyShade)"/>
+                  <path d="M32 58 C32 105 20 158 10 206 Q100 226 190 206 C180 158 168 105 168 58 Z" fill="url(#leatherTex)"/>
+                  <g clip-path="url(#bodyClip)">
+                    <!-- 左前受光面高光条 -->
+                    <path d="M58 56 C58 104 50 158 36 214 L54 218 C66 162 72 108 72 60 Z" fill="url(#sheen)" filter="url(#blur2)"/>
+                    <!-- 右侧轮廓反光 -->
+                    <path d="M165 60 C165 108 177 160 187 206" fill="none" stroke="url(#rimLight)" stroke-width="3.2" filter="url(#blur1)"/>
+                    <!-- 左缘暗部压边 -->
+                    <path d="M34 58 C34 106 22 158 12 206" fill="none" stroke="#000" stroke-width="3" opacity="0.5" filter="url(#blur1)"/>
+                  </g>
+                  <!-- 顶部细金带（弧形环带，缠绕透视） -->
+                  <path d="M32 66 Q100 82 168 66 L169 84 Q100 100 31 84 Z" fill="url(#goldCurve)" stroke="#4a3210" stroke-width="1"/>
+                  <g clip-path="url(#topBandClip)">
+                    <path d="M32 66 Q100 82 168 66 L169 84 Q100 100 31 84 Z" fill="url(#bandMotif)" opacity="0.55"/>
+                    <ellipse cx="57" cy="78" rx="11" ry="9" fill="url(#goldHot)" opacity="0.85"/>
+                    <ellipse cx="141" cy="82" rx="6" ry="8" fill="url(#goldHot)" opacity="0.5"/>
+                    <path d="M32 67 Q100 83 168 67" fill="none" stroke="#2a1a06" stroke-width="1.6" opacity="0.55"/>
+                  </g>
+                  <path d="M32 66 Q100 82 168 66" fill="none" stroke="#fff3c9" stroke-width="1.4" opacity="0.9"/>
+                  <path d="M31 84 Q100 100 169 84" fill="none" stroke="#2a1a06" stroke-width="1.4" opacity="0.65"/>
+                  <!-- 底部宽金带（弧形环带 + 叶纹） -->
+                  <path d="M18 156 Q100 178 182 156 L190 204 Q100 226 10 204 Z" fill="url(#goldCurve)" stroke="#4a3210" stroke-width="1.5"/>
+                  <g clip-path="url(#bandClip)">
+                    <path d="M18 156 Q100 178 182 156 L190 204 Q100 226 10 204 Z" fill="url(#bandMotif)" opacity="0.85"/>
+                    <ellipse cx="52" cy="183" rx="15" ry="22" fill="url(#goldHot)" opacity="0.85" transform="rotate(-10 52 183)"/>
+                    <ellipse cx="145" cy="189" rx="9" ry="19" fill="url(#goldHot)" opacity="0.55" transform="rotate(-8 145 189)"/>
+                    <path d="M18 157 Q100 179 182 157" fill="none" stroke="#2a1a06" stroke-width="2.4" opacity="0.6"/>
+                    <path d="M10 205 Q100 227 190 205" fill="none" stroke="#2a1a06" stroke-width="2.8" opacity="0.65"/>
+                    <path d="M30 200 Q100 218 170 200" fill="none" stroke="#fff0c4" stroke-width="1" opacity="0.35"/>
+                  </g>
+                  <path d="M18 156 Q100 178 182 156" fill="none" stroke="#fff3c9" stroke-width="1.8" opacity="0.92"/>
+                  <!-- 底沿金边（椭圆厚度） -->
+                  <path d="M10 206 Q100 228 190 206" fill="none" stroke="url(#goldCurve)" stroke-width="3.6"/>
+                  <path d="M28 213 Q100 230 172 213" fill="none" stroke="#fff0c4" stroke-width="0.9" opacity="0.45"/>
+                  <!-- 盖子：侧壁厚度 + 皮面 + 金边 -->
+                  <ellipse cx="100" cy="56.5" rx="74.5" ry="16.5" fill="#3a2814"/>
+                  <ellipse cx="100" cy="55" rx="72" ry="15" fill="url(#lidEdge)" stroke="#050403" stroke-width="1"/>
+                  <ellipse cx="100" cy="44" rx="72" ry="15" fill="url(#lidTop)" stroke="#050403" stroke-width="4"/>
+                  <ellipse cx="100" cy="44" rx="70.5" ry="14" fill="none" stroke="url(#goldCurve)" stroke-width="2.4"/>
+                  <ellipse cx="100" cy="44" rx="63" ry="11.6" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="1.4"/>
+                  <ellipse cx="100" cy="44" rx="63" ry="11.6" fill="none" stroke="#c9a45a" stroke-opacity="0.35" stroke-width="0.7"/>
+                  <!-- 盖沿高光弧 -->
+                  <path d="M35 37.7 A72 15 0 0 1 93.5 29.1" fill="none" stroke="#fff6d8" stroke-width="1.6" opacity="0.85" filter="url(#blur1)"/>
+                  <!-- 球钮：金座 + 柱 + 球体 + 高光 + 底部反光 -->
+                  <ellipse cx="100" cy="31.5" rx="12" ry="4.6" fill="url(#goldCurve)" stroke="#3f2a0c" stroke-width="0.8"/>
+                  <ellipse cx="100" cy="30.6" rx="8" ry="2.4" fill="#fff3c9" opacity="0.35"/>
+                  <rect x="95" y="21" width="10" height="12" rx="3" fill="url(#lidEdge)"/>
+                  <circle cx="100" cy="14" r="11.5" fill="url(#knobSphere)" stroke="#080504" stroke-width="1"/>
+                  <ellipse cx="95.8" cy="9.6" rx="3.6" ry="2.5" fill="#fff3d6" opacity="0.78" filter="url(#blur1)"/>
+                  <ellipse cx="96" cy="9.4" rx="1.5" ry="1" fill="#fff" opacity="0.85"/>
+                  <path d="M91.5 19.5 A11 11 0 0 0 108.8 19.2" fill="none" stroke="#c9a45a" stroke-width="1.2" opacity="0.4" filter="url(#blur1)"/>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 技能发动提示：骰盅上方居中，5 秒后渐隐 -->
+      <div class="skill-notice" id="skillNotice" role="status" aria-live="polite" hidden>
+        <span class="skill-notice-star" aria-hidden="true">✦</span>
+        <span class="skill-notice-text" id="skillNoticeText"></span>
+        <span class="skill-notice-star" aria-hidden="true">✦</span>
+      </div>
+
+      <!-- 左下：自己的人物特写圆头像 + 昵称 + 角色名 -->
+      <div class="player-self">
+        <div class="self-meta">
+          <div class="self-avatar"><img id="selfAvatar" src="cards/opt/sixking-human.jpg" alt=""></div>
+          <div class="self-info">
+            <div class="self-name" id="currentName">我</div>
+            <div class="self-role" id="currentRole">6子王</div>
+            <div class="self-dice" id="selfDice">⚀ ⚁ ⚂ ⚃ ⚄</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部中间：喊数面板 -->
+      <div class="bid-panel">
+        <div class="bid-stepper">
+          <button class="step-btn" id="bidMinus">−</button>
+          <div class="step-block">
+            <span class="step-label">个数</span>
+            <span class="step-value" id="bidCount">1</span>
+          </div>
+          <button class="step-btn" id="bidPlus">+</button>
+        </div>
+        <div class="bid-stepper">
+          <button class="step-btn" id="faceMinus">−</button>
+          <div class="step-block">
+            <span class="step-label">点数</span>
+            <span class="step-value" id="bidFace">6</span>
+          </div>
+          <button class="step-btn" id="facePlus">+</button>
+        </div>
+        <div class="bid-status" id="bidStatus">等待轮到你</div>
+      </div>
+
+      <!-- 右下：技能 / 斋 / 开盅；“结束本轮”供线下喊数后交棒 -->
+      <div class="board-actions">
+        <button class="skill-btn" id="skillBtn">技能</button>
+        <button class="zhai-btn" id="zhaiBtn">斋</button>
+        <button class="open-btn" id="openBtn">开</button>
+        <button class="multi-open-btn" id="multiOpenBtn">多开</button>
+        <button class="turn-end-btn" id="turnEndBtn">结束本轮</button>
+        <button class="next-round-btn" id="nextRoundBtn" hidden>下一局</button>
+      </div>
+
+      <!-- 开盅：选中头像后输入对方喊的点数与个数，自动结算全场骰子 -->
+      <section class="open-confirm" id="openConfirm" hidden>
+        <h2 id="openConfirmTitle">开盅</h2>
+        <div id="openClaimList"></div>
+        <div class="open-confirm-actions">
+          <button id="openConfirmCancel">取消</button>
+          <button id="openConfirmOk">确认开盅</button>
+        </div>
+      </section>
+
+      <!-- 对局管理：只安排下一局角色，不影响当前局 -->
+      <button class="manage-btn" id="manageBtn">管理</button>
+      <section class="round-manager" id="roundManager" hidden>
+        <h2>下一局角色预选</h2>
+        <label>选择玩家
+          <select id="managerPlayer"></select>
+        </label>
+        <label>下一局角色
+          <select id="managerRole"></select>
+        </label>
+        <button id="saveNextRole">保存预选</button>
+        <div id="managerStatus" aria-live="polite"></div>
+      </section>
+
+      <svg class="skill-flight-layer" id="skillFlightLayer" aria-hidden="true"></svg>
+      <div class="skill-flight-label" id="skillFlightLabel" hidden></div>
+
+      <!-- 退出 -->
+      <button class="exit-btn" id="exitBtn">×</button>
+    </div>
+  </main>
+
+  <script src="game-core.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

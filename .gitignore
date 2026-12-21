@@ -1,0 +1,7 @@
+node_modules/
+.env
+preview/
+generated-images/
+dice-tavern.zip
+node-v24.22.2-x64.msi
+2.txt

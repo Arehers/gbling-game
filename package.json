@@ -1,0 +1,12 @@
+{
+  "name": "dice-tavern-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "前后端分离的酒桌骰子小游戏原型",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

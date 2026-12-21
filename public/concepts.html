@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>对局 UI 样式方案</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{
+      background:#1a1512;
+      color:#e8dcc0;
+      font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+      padding:24px;
+      min-height:100vh;
+    }
+    h1{text-align:center;font-size:22px;letter-spacing:2px;margin-bottom:6px;color:#e3bb62}
+    p.sub{text-align:center;color:#9c8a6e;font-size:13px;margin-bottom:28px}
+    .grid{
+      display:flex;
+      flex-wrap:wrap;
+      gap:24px;
+      justify-content:center;
+      align-items:flex-start;
+    }
+    .card{
+      background:rgba(20,14,10,.85);
+      border:2px solid #7a5620;
+      border-radius:12px;
+      padding:14px;
+      width:340px;
+      box-shadow:0 6px 18px rgba(0,0,0,.6);
+    }
+    .card img{
+      width:100%;
+      display:block;
+      border-radius:8px;
+      border:1px solid #3a2718;
+    }
+    .card h2{font-size:16px;color:#e3bb62;margin:12px 2px 6px}
+    .card p{font-size:12px;color:#b09a72;line-height:1.6}
+    .tag{
+      display:inline-block;margin-top:8px;padding:3px 10px;
+      border:1px solid #b8863b;border-radius:20px;
+      font-size:11px;color:#e3bb62;
+    }
+    @media(max-width:720px){.card{width:100%;max-width:420px}}
+  </style>
+</head>
+<body>
+  <h1>对局界面 · 新布局（5人）</h1>
+  <p class="sub">横屏 · 顶部 2 个 + 左右各 1 个 + 自己左下角 · 第一人称骰盅居中 · 西部酒馆风格</p>
+  <div class="grid">
+    <div class="card">
+      <img src="/concepts/battle.png" alt="新布局一">
+      <h2>新布局一</h2>
+      <p>顶部并排 2 个方形头像，左侧小丑猫、右侧兜帽猫头鹰各 1 个，自己（6子王角色卡 + 头像）在左下角；大骰盅居中、金色星纹圆盘 + 五颗骰子；底部统计木牌 + 右下技能与红色「开」按钮。空间开阔、层次清晰。</p>
+      <span class="tag">开阔清晰</span>
+    </div>
+    <div class="card">
+      <img src="/concepts/minimal.png" alt="新布局二">
+      <h2>新布局二</h2>
+      <p>顶部牛仔鸡 + 礼帽狐狸，左侧小丑猫、右侧猫头鹰，自己角色卡在左下角；骰盅带发光光环、金色牌桌更亮；底部统计牌 + 右下技能与「开」按钮。画面明亮华丽。</p>
+      <span class="tag">明亮华丽</span>
+    </div>
+    <div class="card">
+      <img src="/concepts/result.png" alt="新布局三">
+      <h2>新布局三</h2>
+      <p>顶部猫头鹰 + 牛仔鸡（带序号 3、4），左侧礼帽狐狸、右侧小丑猫，自己（6子王）在左下角带序号 6；骰盅居中、底部三格喊数条 + 右下技能与「开」按钮。序号设计更贴近实战。</p>
+      <span class="tag">带序号 · 实战感</span>
+    </div>
+  </div>
+</body>
+</html>
