@@ -121,14 +121,9 @@ function pushNotice(room, text) {
   if (room.notices.length > 30) room.notices.shift();
 }
 
-function currentPlayer(room) {
-  if (room.status !== 'playing' || room.opened) return null;
-  return room.players[room.turnIndex] || null;
-}
-
-function advanceTurn(room) {
-  if (!room.players.length) return;
-  room.turnIndex = (room.turnIndex + 1) % room.players.length;
+// 是否所有玩家都已摇完骰子：技能与开盅都必须等到这一刻
+function allPlayersRolled(room) {
+  return room.players.length > 0 && room.players.every(player => room.rolled.has(player.id));
 }
 
 function orderedPlayers(room, viewerId) {
@@ -140,7 +135,9 @@ function orderedPlayers(room, viewerId) {
 function snapshotFor(room, viewerId) {
   const viewer = room.players.find(player => player.id === viewerId);
   const ordered = orderedPlayers(room, viewerId);
-  const turnPlayer = room.status === 'playing' && !room.opened ? room.players[room.turnIndex] : null;
+  const allRolled = room.status === 'playing'
+    && room.players.length > 0
+    && room.players.every(player => room.rolled.has(player.id));
   return {
     code: room.code,
     status: room.status,
@@ -168,11 +165,12 @@ function snapshotFor(room, viewerId) {
         diceCount: player.dice.length + bonus,
         bonusSixes: bonus,
         dice,
+        rolled: room.rolled.has(player.id),
         peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
         skillUsed: Boolean(player.skillUses[player.roleId])
       };
     }),
-    turnPlayerId: turnPlayer ? turnPlayer.id : null,
+    turnPlayerId: null,
     bid: room.bid,
     opened: room.opened,
     settlement: room.settlement,
@@ -180,6 +178,7 @@ function snapshotFor(room, viewerId) {
     selfPeek: viewer ? viewer.peek : null,
     selfResult: viewer ? viewer.privateResult : '',
     selfRolled: viewer ? room.rolled.has(viewer.id) : false,
+    allRolled,
     canStart: room.status === 'lobby'
       && room.hostId === viewerId
       && room.players.length >= GameCore.MIN_PLAYERS
@@ -271,6 +270,7 @@ function resetToLobby(room, text) {
 function useSkill(room, player, payload) {
   const role = GameCore.getRole(player.roleId);
   if (!role) return { error: '角色无效。' };
+  if (!allPlayersRolled(room)) return { error: '等所有玩家都摇完骰子后才能发动技能。' };
   if (player.skillUses[player.roleId]) return { error: '这个技能本局已经用过了。' };
   const target = room.players.find(item => item.id === payload.targetId && item.id !== player.id);
   const needTarget = ['YAO_JI', 'MAGICIAN', 'PEEKER'].includes(player.roleId);
@@ -328,10 +328,13 @@ function useSkill(room, player, payload) {
     }
     case 'MAGICIAN': {
       if (!player.dice.length || !target.dice.length) return { error: '双方都要有骰子才能换位。' };
-      const mine = randomInt(player.dice.length);
+      const mine = Number(payload.selfDie);
+      if (!Number.isInteger(mine) || mine < 0 || mine >= player.dice.length) {
+        return { error: '请先选择你要换出的那颗骰子。' };
+      }
       const theirs = randomInt(target.dice.length);
       [player.dice[mine], target.dice[theirs]] = [target.dice[theirs], player.dice[mine]];
-      player.privateResult = `盅中换位：与 ${target.name} 随机互换了一颗骰子。`;
+      player.privateResult = `盅中换位：你的第 ${mine + 1} 颗骰子与 ${target.name} 随机互换了一颗。`;
       break;
     }
     case 'DRUNKARD':
@@ -348,7 +351,6 @@ function useSkill(room, player, payload) {
 function runAction(room, player, payload) {
   if (room.status !== 'playing') return { error: '对局还没开始。' };
   if (room.opened) return { error: '本局已经开盅结算了。' };
-  if (currentPlayer(room)?.id !== player.id) return { error: '还没轮到你操作。' };
 
   player.privateResult = '';
 
@@ -360,20 +362,8 @@ function runAction(room, player, payload) {
     return { ok: true };
   }
 
-  if (payload.type === 'bid') {
-    const check = GameCore.validateBid(room.bid, { count: payload.count, face: payload.face }, player.roleId);
-    if (!check.ok) return { error: check.error };
-    room.bid = {
-      playerId: player.id,
-      count: Number(payload.count),
-      face: Number(payload.face),
-      zhai: Boolean(payload.zhai)
-    };
-    advanceTurn(room);
-    return { ok: true };
-  }
-
   if (payload.type === 'open') {
+    if (!allPlayersRolled(room)) return { error: '等所有玩家都摇完骰子后才能开盅。' };
     const claims = Array.isArray(payload.claims) ? payload.claims : [];
     if (!claims.length) return { error: '请先选择要开的玩家。' };
     const seen = new Set();
@@ -388,7 +378,7 @@ function runAction(room, player, payload) {
       if (!Number.isInteger(face) || face < 1 || face > 6) return { error: '请输入对方喊的点数。' };
       if (!Number.isInteger(count) || count < 1 || count > 60) return { error: '请输入对方的喊数个数。' };
       seen.add(target.id);
-      cleaned.push({ targetId: target.id, face, count });
+      cleaned.push({ targetId: target.id, face, count, zhai: Boolean(claim.zhai) });
     }
     const settlement = GameCore.settleOpen(room.players, player.id, cleaned, room.bid);
     room.settlement = settlement;

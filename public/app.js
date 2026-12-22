@@ -28,9 +28,6 @@ const state = {
   current: 0,
   round: 1,
   bid: null,
-  bidCount: 1,
-  bidFace: 6,
-  zhai: false,
   phase: 'lobby',
   diceLayout: null,
   cupLift: 0,
@@ -38,15 +35,15 @@ const state = {
   peekedPlayerId: null,
   peekedFace: null,
   roundOpened: false,
-  turnEnded: false,
   activeSkill: null,
+  magicianSelfDie: null,
+  allRolled: false,
   openTargeting: false,
   openMode: null,
   openTargets: [],
   openClaims: {},
   settlement: null,
   flightToken: 0,
-  shakesThisRound: 0,
   selfRolled: false,
   isHost: false,
   turnPlayerId: null,
@@ -242,55 +239,10 @@ function bindEvents() {
     leaveRoom();
   });
 
-  // 喊数：个数
-  $('#bidMinus').addEventListener('click', () => {
-    if (!canActThisTurn()) return;
-    const nextCount = Math.max(1, state.bidCount - 1);
-    if (!validateEchoBid(nextCount, state.bidFace)) return;
-    state.bidCount = nextCount;
-    $('#bidCount').textContent = state.bidCount;
-    updateBidStatus();
-  });
-  $('#bidPlus').addEventListener('click', () => {
-    if (!canActThisTurn()) return;
-    const nextCount = Math.min(30, state.bidCount + 1);
-    if (!validateEchoBid(nextCount, state.bidFace)) return;
-    state.bidCount = nextCount;
-    $('#bidCount').textContent = state.bidCount;
-    updateBidStatus();
-  });
-
-  // 喊数：点数
-  $('#faceMinus').addEventListener('click', () => {
-    if (!canActThisTurn()) return;
-    const nextFace = Math.max(1, state.bidFace - 1);
-    if (!validateEchoBid(state.bidCount, nextFace)) return;
-    state.bidFace = nextFace;
-    $('#bidFace').textContent = state.bidFace;
-    updateBidStatus();
-  });
-  $('#facePlus').addEventListener('click', () => {
-    if (!canActThisTurn()) return;
-    const nextFace = Math.min(6, state.bidFace + 1);
-    if (!validateEchoBid(state.bidCount, nextFace)) return;
-    state.bidFace = nextFace;
-    $('#bidFace').textContent = state.bidFace;
-    updateBidStatus();
-  });
-
-  // 斋：1 点不作万能，只按本来点数算
-  $('#zhaiBtn').addEventListener('click', () => {
-    if (!canActThisTurn()) return;
-    state.zhai = !state.zhai;
-    $('#zhaiBtn').classList.toggle('on', state.zhai);
-    updateBidStatus();
-  });
-
-  // 技能：只允许在轮到本人、未交棒且未开盅时使用
+  // 技能：只能在自己和所有玩家都摇完骰子后发动
   $('#skillBtn').addEventListener('click', () => {
     // 指向技能选人阶段：再次点击取消选择
     if (state.activeSkill) { exitTargetingMode(); setStatus('已取消技能目标选择'); return; }
-    if (!canActThisTurn()) return;
     activateRoleSkill();
   });
 
@@ -308,7 +260,6 @@ function bindEvents() {
     }
   });
 
-  $('#turnEndBtn').addEventListener('click', endCurrentTurn);
   $('#openBtn').addEventListener('click', () => {
     if (state.openTargeting && state.openMode === 'single') { exitOpenTargeting(); setStatus('已取消开盅目标选择'); return; }
     beginOpenChallenge('single');
@@ -327,6 +278,16 @@ function bindEvents() {
   $('#openConfirmOk').addEventListener('click', confirmOpenChallenge);
   $('#openConfirmCancel').addEventListener('click', () => { exitOpenTargeting(); setStatus('已取消开盅'); });
   $('#nextRoundBtn').addEventListener('click', startNextRound);
+  // 魔术师：点击自己骰子栏里的骰子，指定要换出的那一颗
+  $('#selfDice').addEventListener('click', (e) => {
+    const die = e.target.closest('[data-self-die]');
+    if (!die || state.activeSkill !== 'MAGICIAN') return;
+    const index = Number(die.dataset.selfDie);
+    state.magicianSelfDie = index;
+    updateSelfDiceDisplay();
+    const face = state.players[0]?.dice?.[index];
+    setStatus(`已选第 ${index + 1} 颗（${face} 点），再点一名玩家头像完成换位`);
+  });
   $('#fullscreenBtn').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreenButton);
   document.addEventListener('webkitfullscreenchange', syncFullscreenButton);
@@ -369,7 +330,8 @@ async function toggleFullscreen() {
 }
 
 function activateRoleSkill() {
-  if (!canActThisTurn()) return;
+  if (!canActNow()) return;
+  if (!state.allRolled) return setStatus('等所有玩家都摇完骰子后才能发动技能');
   const me = state.players[0];
   const roleId = me?.role?.id || state.role?.id;
   if (!roleId) return;
@@ -382,13 +344,13 @@ function activateRoleSkill() {
   }
   if (roleId === 'GAMBLER') animateShake();
   $('#skillBtn').disabled = true;
-  sendAction({ type: 'skill', face: state.bidFace });
+  sendAction({ type: 'skill' });
 }
 
 const TARGET_SKILLS = {
   PEEKER: { label: '窥骰', hint: '窥子发动：点击一名玩家头像窥视其骰子' },
   YAO_JI: { label: '偷骰废骰', hint: '幺鸡发动：点击一名玩家头像废掉其两颗一点骰' },
-  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：点击一名玩家头像随机互换一颗骰子' }
+  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：先点你自己骰子栏里要换出的那一颗，再点一名玩家头像' }
 };
 
 // 进入指向技能选人模式：候选头像闪烁，等待点选
@@ -401,6 +363,7 @@ function enterTargetingMode(roleId) {
   if (!candidates.length) return setStatus('当前没有可选的玩家');
 
   state.activeSkill = roleId;
+  state.magicianSelfDie = null;
   $('#gameBoard').classList.add('targeting');
   candidates.forEach(p => {
     const tile = $('#gameBoard').querySelector(`[data-player-id="${p.id}"]`);
@@ -410,17 +373,21 @@ function enterTargetingMode(roleId) {
   skillBtn.classList.add('active');
   skillBtn.textContent = '取消';
   setStatus(TARGET_SKILLS[roleId].hint);
+  if (roleId === 'MAGICIAN') updateSelfDiceDisplay();
 }
 
 // 取消选人模式
 function exitTargetingMode() {
+  const wasTargeting = Boolean(state.activeSkill);
   state.activeSkill = null;
+  state.magicianSelfDie = null;
   exitOpenTargeting();
   $('#gameBoard').classList.remove('targeting');
   $('#gameBoard').querySelectorAll('.player-tile.targetable').forEach(tile => tile.classList.remove('targetable'));
   const me = state.players[0];
   const roleId = me?.role?.id;
   $('#skillBtn').textContent = skillButtonLabel(roleId);
+  if (wasTargeting && state.phase === 'game') updateSelfDiceDisplay();
 }
 
 function skillButtonLabel(roleId) {
@@ -434,23 +401,24 @@ function skillButtonLabel(roleId) {
 // 点选目标后提交技能，动画与结果都由服务端广播
 function resolveTargetedSkill(roleId, target) {
   if (!target) return;
+  if (roleId === 'MAGICIAN' && state.magicianSelfDie === null) {
+    return setStatus('请先点击你自己骰子栏里要换出的那一颗');
+  }
   const targetIndex = state.players.indexOf(target);
+  const selfDie = state.magicianSelfDie;
   exitTargetingMode();
   $('#skillBtn').disabled = true;
   showSkillFlight(0, targetIndex, TARGET_SKILLS[roleId].label);
-  sendAction({ type: 'skill', targetId: target.id });
+  sendAction({ type: 'skill', targetId: target.id, selfDie });
 }
-function canActThisTurn() {
+// 当前是否允许操作：只要本轮还没开盅、没有正在进行的选人
+function canActNow() {
   if (state.phase !== 'game' || state.roundOpened) {
     setStatus('当前轮次不接受游戏操作');
     return false;
   }
   if (state.openTargeting) {
     setStatus('请先完成或取消当前开盅选人');
-    return false;
-  }
-  if (state.turnPlayerId !== state.myId || state.turnEnded) {
-    setStatus('当前不是你的操作阶段');
     return false;
   }
   return true;
@@ -570,19 +538,10 @@ function showSkillFlight(fromIndex, toIndex, label) {
   };
   requestAnimationFrame(frame);
 }
-function endCurrentTurn() {
-  if (!canActThisTurn()) return;
-  state.turnEnded = true;
-  $('#turnEndBtn').disabled = true;
-  $('#skillBtn').disabled = true;
-  setStatus(`你喊了 ${state.bidCount} 个 ${state.bidFace} 点，等待下家…`);
-  sendAction({ type: 'bid', count: state.bidCount, face: state.bidFace, zhai: state.zhai });
-}
-
 // 开盅第一步：进入选人模式。single=一开（点1个头像）；multi=多开（点选2个以上头像）
 function beginOpenChallenge(mode = 'single') {
   if (state.roundOpened) return setStatus('本局已经开盅');
-  if (state.turnPlayerId !== state.myId || state.turnEnded) return setStatus('请等待轮到你后再开盅');
+  if (!state.allRolled) return setStatus('等所有玩家都摇完骰子后才能开盅');
   if (state.activeSkill) exitTargetingMode();
   if (state.openTargeting) exitOpenTargeting();
   const me = state.players[0];
@@ -643,13 +602,8 @@ function chooseOpenTarget(target) {
     return setStatus(`窥子限制：本局不能开${target.name}`);
   }
   state.openTargets = [target.id];
-  // 如果目标就是当前喊数的人，预填他的喊数；否则由玩家手动选择
-  const lastBid = state.bid && state.bid.playerId === target.id ? state.bid : null;
   state.openClaims = {
-    [target.id]: {
-      face: lastBid ? lastBid.face : 0,
-      count: lastBid ? lastBid.count : 1
-    }
+    [target.id]: { face: 0, count: 1, zhai: false }
   };
   $('#gameBoard').querySelectorAll('.player-tile.targetable').forEach(tile => tile.classList.remove('targetable'));
   openClaimsPanel();
@@ -666,11 +620,7 @@ function toggleMultiTarget(target, tile) {
     tile.classList.remove('open-selected');
   } else {
     state.openTargets.push(target.id);
-    const lastBid = state.bid && state.bid.playerId === target.id ? state.bid : null;
-    state.openClaims[target.id] = {
-      face: lastBid ? lastBid.face : 0,
-      count: lastBid ? lastBid.count : 1
-    };
+    state.openClaims[target.id] = { face: 0, count: 1, zhai: false };
     tile.classList.add('open-selected');
   }
   const n = state.openTargets.length;
@@ -695,6 +645,12 @@ function openClaimsPanel() {
     return `<div class="open-claim" data-open-row="${id}">
       <div class="open-claim-name">${p?.name || ''}</div>
       <div class="open-claim-line"><span>喊的点数</span><div class="oface-group">${faces}</div></div>
+      <div class="open-claim-line"><span>是否斋</span>
+        <div class="zhai-group">
+          <button class="ozhai-btn ${claim.zhai ? 'on' : ''}" data-open-zhai="${id}" data-zhai="1">斋开</button>
+          <button class="ozhai-btn ${claim.zhai ? '' : 'on'}" data-open-zhai="${id}" data-zhai="0">不斋</button>
+        </div>
+      </div>
       <div class="open-claim-line"><span>喊的个数</span>
         <div class="bid-stepper">
           <button class="step-btn" data-open-count="${id}" data-delta="-1">−</button>
@@ -721,6 +677,16 @@ function onOpenClaimStep(e) {
     claim.face = Number(faceBtn.dataset.face);
     const row = $('#openClaimList').querySelector(`[data-open-row="${id}"]`);
     row?.querySelectorAll('.oface-btn').forEach(b => b.classList.toggle('on', b === faceBtn));
+    return;
+  }
+  const zhaiBtn = e.target.closest('[data-open-zhai]');
+  if (zhaiBtn) {
+    const id = zhaiBtn.dataset.openZhai;
+    const claim = state.openClaims[id];
+    if (!claim) return;
+    claim.zhai = zhaiBtn.dataset.zhai === '1';
+    const row = $('#openClaimList').querySelector(`[data-open-row="${id}"]`);
+    row?.querySelectorAll('.ozhai-btn').forEach(b => b.classList.toggle('on', b.dataset.zhai === zhaiBtn.dataset.zhai));
     return;
   }
   const countBtn = e.target.closest('[data-open-count]');
@@ -751,10 +717,10 @@ function confirmOpenChallenge() {
   const claims = state.openTargets.map(id => ({
     targetId: id,
     face: state.openClaims[id].face,
-    count: state.openClaims[id].count
+    count: state.openClaims[id].count,
+    zhai: Boolean(state.openClaims[id].zhai)
   }));
   exitOpenTargeting();
-  $('#turnEndBtn').disabled = true;
   $('#skillBtn').disabled = true;
   $('#openBtn').disabled = true;
   $('#multiOpenBtn').disabled = true;
@@ -763,19 +729,14 @@ function confirmOpenChallenge() {
 }
 
 function updateTurnControls() {
-  const myTurn = state.phase === 'game' && state.turnPlayerId === state.myId
-    && !state.turnEnded && !state.roundOpened && !state.openTargeting;
+  const inRound = state.phase === 'game' && !state.roundOpened;
   const passiveRole = state.players[0]?.role?.id === 'DRUNKARD';
   const skillUsed = Boolean(state.players[0]?.skillUsed);
-  $('#skillBtn').disabled = !myTurn || passiveRole || skillUsed;
-  $('#turnEndBtn').disabled = !myTurn;
-  // 轮到自己且还没交棒，或者正在选开盅目标时，允许点开盅
-  const canOpen = state.phase === 'game' && !state.roundOpened
-    && (state.openTargeting || (state.turnPlayerId === state.myId && !state.turnEnded));
+  // 技能与开盅都必须等全体玩家摇完骰子
+  $('#skillBtn').disabled = !inRound || !state.allRolled || passiveRole || skillUsed;
+  const canOpen = inRound && (state.openTargeting || state.allRolled);
   $('#openBtn').disabled = !canOpen;
   $('#multiOpenBtn').disabled = !canOpen;
-  $('#zhaiBtn').disabled = !myTurn;
-  document.querySelectorAll('.step-btn').forEach(button => { button.disabled = !myTurn; });
   // 开盅后只有房主能开下一局
   $('#nextRoundBtn').hidden = !(state.roundOpened && state.isHost);
   $('#nextRoundBtn').textContent = '下一局';
@@ -800,8 +761,13 @@ function updateSelfDiceDisplay(revealed = areDiceRevealed()) {
     selfDice.textContent = '尚未摇骰';
     return;
   }
+  // 魔术师发动时，自己的骰子可点击指定要换出的那一颗
   const dice = me.dice || [];
-  selfDice.innerHTML = `<span class="self-dice-count">${dice.length}颗</span>${dice.map(d => miniDieHtml(d)).join('')}`;
+  const picking = state.activeSkill === 'MAGICIAN';
+  const diceHtml = dice.map((die, index) => (picking
+    ? `<span class="self-die ${state.magicianSelfDie === index ? 'picked' : ''}" data-self-die="${index}">${miniDieHtml(die)}</span>`
+    : miniDieHtml(die))).join('');
+  selfDice.innerHTML = `<span class="self-dice-count">${dice.length}颗</span>${diceHtml}`;
 }
 
 // 摇动骰盅（只做动画，骰子结果由服务端广播）
@@ -1012,18 +978,16 @@ function bindCupDrag() {
   });
 }
 
-// 轻点骰盅：已揭开就盖回；本回合还没摇过就先摇骰，否则直接开盅看骰子
+// 轻点骰盅：已揭开就盖回；还没摇骰就先摇骰，摇过就直接开盅看骰子
 function tryShakeCupOnTap() {
   if (state.phase !== 'game') return;
   if (state.cupLift > 0.05) { applyCupLift(0); return; }
-  const myTurn = state.turnPlayerId === state.myId
-    && !state.turnEnded && !state.roundOpened && !state.openTargeting;
-  if (!myTurn || state.shakesThisRound >= 1) {
+  const canRoll = !state.roundOpened && !state.selfRolled && !state.openTargeting;
+  if (!canRoll) {
     if (state.openTargeting) return;
     toggleLiftCup();
     return;
   }
-  state.shakesThisRound++;
   applyCupLift(0); // 盖回盅再摇
   shakeCup();
 }
@@ -1049,19 +1013,7 @@ function revealCurrentRoll() {
   updateSelfDiceDisplay(true);
 }
 
-// 更新喊数状态文字
-function validateEchoBid(count, face, final = false) {
-    const previous = state.bid;
-    const isEcho = state.players[0]?.role?.id === 'ECHO';
-    if (!isEcho || !previous) return true;
-    const keep = count === previous.count && face === previous.face;
-    const lowerAndChange = count === previous.count - 1 && face !== previous.face;
-    const pendingFaceChange = !final && count === previous.count - 1 && face === previous.face;
-    if (keep || lowerAndChange || pendingFaceChange) return true;
-    setStatus('回音被动限制：只能保持上家喊数，或个数减一并更换点数');
-    return false;
-}
-
+// 更新状态提示与结算文字
 function updateBidStatus() {
   if (state.phase !== 'game') return;
   if (state.roundOpened) {
@@ -1080,27 +1032,18 @@ function updateBidStatus() {
     return;
   }
 
-  const previous = state.bid;
-  const myTurn = state.turnPlayerId === state.myId && !state.turnEnded;
-  $('#bidCount').textContent = String(state.bidCount);
-  $('#bidFace').textContent = String(state.bidFace);
-
-  const bidder = previous ? state.players.find(player => player.id === previous.playerId) : null;
-  const turnPlayer = state.players.find(player => player.id === state.turnPlayerId);
+  const rolled = state.players.filter(player => player.rolled).length;
+  const total = state.players.length;
   let hint;
-  if (!myTurn) {
-    hint = `${turnPlayer ? turnPlayer.name : '其他玩家'} 正在喊数${previous ? `；当前 ${previous.count} 个 ${previous.face} 点` : ''}`;
-  } else if (state.players[0]?.role?.id === 'ECHO') {
-    hint = '轮到你：回音可保持上家喊数，或个数减一并换点（不能减一同点）';
-  } else if (previous) {
-    hint = `轮到你：${bidder ? bidder.name + ' ' : '上家'}喊了 ${previous.count} 个 ${previous.face} 点，请加码或开盅`;
+  if (!state.selfRolled) {
+    hint = '点击骰盅摇骰（每位玩家各摇一次）';
+  } else if (state.allRolled) {
+    hint = '全体已摇完：可发动技能，或点「开 / 多开」结算';
   } else {
-    hint = '轮到你：先选定个数和点数，喊完点“结束本轮”';
+    hint = `已摇 ${rolled}/${total}：等全体玩家摇完再发动技能或开盅`;
   }
-  $('#bidStatus').textContent = `${state.zhai ? '斋 · ' : ''}${hint}`;
-  $('#boardStat').textContent = previous
-    ? `${bidder ? bidder.name : '上家'}：${previous.count} 个 ${previous.face} 点${previous.zhai ? '（斋）' : ''}`
-    : (myTurn ? '轮到你喊数' : `${turnPlayer ? turnPlayer.name : '其他玩家'} 先喊数`);
+  $('#bidStatus').textContent = hint;
+  $('#boardStat').textContent = hint;
 }
 
 // ---------- 房间与实时同步 ----------
@@ -1265,7 +1208,6 @@ async function sendAction(payload) {
     });
     if (data.snapshot) applySnapshot(data.snapshot);
   } catch (error) {
-    state.turnEnded = false;
     setStatus(error.message);
     updateTurnControls();
   }
@@ -1308,12 +1250,13 @@ function resetLocalRoom() {
     settlement: null,
     openTargeting: false,
     activeSkill: null,
+    magicianSelfDie: null,
+    allRolled: false,
     skillUses: {},
     peekedPlayerId: null,
     peekedFace: null,
     lastNoticeId: 0,
     lastSelfResult: '',
-    shakesThisRound: 0,
     selfRolled: false,
     cupLift: 0,
     diceLayout: null
@@ -1325,7 +1268,6 @@ function resetLocalRoom() {
 function applySnapshot(snapshot) {
   if (!snapshot) return;
   const prevPhase = state.phase;
-  const prevTurn = state.turnPlayerId;
   const prevRound = state.round;
   const wasOpened = state.roundOpened;
 
@@ -1337,6 +1279,7 @@ function applySnapshot(snapshot) {
   state.round = snapshot.round;
   state.bid = snapshot.bid;
   state.turnPlayerId = snapshot.turnPlayerId;
+  state.allRolled = Boolean(snapshot.allRolled);
   state.roundOpened = Boolean(snapshot.opened);
   state.settlement = snapshot.settlement || [];
   state.players = snapshot.players.map(player => {
@@ -1357,7 +1300,6 @@ function applySnapshot(snapshot) {
     state.role = me.role || state.role;
     state.current = state.players.findIndex(player => player.id === state.turnPlayerId);
     state.selfRolled = Boolean(snapshot.selfRolled);
-    state.shakesThisRound = snapshot.selfRolled ? 1 : 0;
     state.peekedPlayerId = snapshot.selfPeek?.targetId || null;
     state.peekedFace = snapshot.selfPeek?.face || null;
     state.skillUses = {};
@@ -1381,35 +1323,17 @@ function applySnapshot(snapshot) {
 
     const newRound = prevPhase !== 'game' || prevRound !== snapshot.round;
     if (newRound) {
-      state.bidCount = snapshot.bid ? snapshot.bid.count : 1;
-      state.bidFace = snapshot.bid ? snapshot.bid.face : 6;
-      state.zhai = false;
-      state.turnEnded = false;
+      if (state.openTargeting) exitOpenTargeting();
+      if (state.activeSkill) exitTargetingMode();
+      state.magicianSelfDie = null;
       state.openTargeting = false;
       state.activeSkill = null;
       state.cupLift = 0;
       state.diceLayout = null;
       state.lastSelfResult = '';
-      $('#zhaiBtn').classList.remove('on');
       $('#openConfirm').hidden = true;
       $('#gameBoard').classList.remove('targeting', 'multi-open');
       document.querySelectorAll('.player-tile').forEach(tile => tile.classList.remove('targetable', 'open-selected', 'skill-targeted'));
-    }
-
-    // 轮次变化时收起本地选人状态，避免把上一轮的选择带过来
-    if (prevTurn !== state.turnPlayerId) {
-      state.turnEnded = false;
-      if (state.openTargeting) exitOpenTargeting();
-      if (state.activeSkill) exitTargetingMode();
-      // 轮到我对齐上家喊数，并复位上一回合遗留的斋状态
-      if (state.turnPlayerId === state.myId && snapshot.bid) {
-        state.zhai = false;
-        $('#zhaiBtn').classList.remove('on');
-        state.bidCount = snapshot.bid.count;
-        state.bidFace = snapshot.bid.face;
-        $('#bidCount').textContent = String(state.bidCount);
-        $('#bidFace').textContent = String(state.bidFace);
-      }
     }
 
     $('#roundLabel').textContent = `第 ${snapshot.round} 局`;
@@ -1558,7 +1482,7 @@ function renderGamePlayers() {
   const others = state.players.slice(1, 5);
   const tile = (p) => {
     const role = p.role || ROLES[0];
-    const isTurn = state.turnPlayerId === p.id && !state.roundOpened;
+    const isTurn = !state.roundOpened && !p.rolled;
     const dice = p.dice || [];
     const diceCount = typeof p.diceCount === 'number' ? p.diceCount : dice.length;
     const diceRevealed = areDiceRevealed();

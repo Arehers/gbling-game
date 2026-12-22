@@ -301,34 +301,16 @@
         </div>
       </div>
 
-      <!-- 底部中间：喊数面板 -->
+      <!-- 底部中间：状态提示（喊数在线下进行，这里只显示进度与结算） -->
       <div class="bid-panel">
-        <div class="bid-stepper">
-          <button class="step-btn" id="bidMinus">−</button>
-          <div class="step-block">
-            <span class="step-label">个数</span>
-            <span class="step-value" id="bidCount">1</span>
-          </div>
-          <button class="step-btn" id="bidPlus">+</button>
-        </div>
-        <div class="bid-stepper">
-          <button class="step-btn" id="faceMinus">−</button>
-          <div class="step-block">
-            <span class="step-label">点数</span>
-            <span class="step-value" id="bidFace">6</span>
-          </div>
-          <button class="step-btn" id="facePlus">+</button>
-        </div>
-        <div class="bid-status" id="bidStatus">等待轮到你</div>
+        <div class="bid-status" id="bidStatus">等所有玩家摇完骰子</div>
       </div>
 
-      <!-- 右下：技能 / 斋 / 开盅；“结束本轮”供线下喊数后交棒 -->
+      <!-- 右下：技能 / 开盅；“结束本轮”供线下喊数后交棒 -->
       <div class="board-actions">
         <button class="skill-btn" id="skillBtn">技能</button>
-        <button class="zhai-btn" id="zhaiBtn">斋</button>
         <button class="open-btn" id="openBtn">开</button>
         <button class="multi-open-btn" id="multiOpenBtn">多开</button>
-        <button class="turn-end-btn" id="turnEndBtn">结束本轮</button>
         <button class="next-round-btn" id="nextRoundBtn" hidden>下一局</button>
       </div>
 

@@ -1085,6 +1085,8 @@ body:before{
   padding-left:8px;
   border-left:1px solid var(--wood-light);
 }
+/* 去掉喊数步进条后，状态提示单独居中显示 */
+.bid-panel .bid-status:only-child{min-width:0;font-size:11px;padding-left:0;border-left:0}
 
 /* 右下操作：技能 / 斋 / 开（竖排，斋在开上方） */
 .board-actions{
@@ -1143,6 +1145,14 @@ body:before{
 .oface-group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .oface-btn{height:30px;min-width:0;padding:0;border-radius:6px;border:1px solid var(--brass-dark);background:linear-gradient(180deg,#4a321d,#24170d);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
 .oface-btn.on{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border-color:var(--brass-light);box-shadow:0 0 10px var(--glow)}
+/* 开盅时选择“斋开 / 不斋”，只有开盅结算才需要这个统计 */
+.zhai-group{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ozhai-btn{height:30px;border-radius:6px;border:1px solid var(--brass-dark);background:linear-gradient(180deg,#4a321d,#24170d);color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
+.ozhai-btn.on{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border-color:var(--brass-light);box-shadow:0 0 10px var(--glow)}
+/* 魔术师：点击自己骰子栏里的骰子，指定换出的那一颗 */
+.self-die{display:inline-flex;cursor:pointer;border-radius:4px;padding:1px;border:1px solid transparent}
+.self-die:hover{border-color:var(--brass-light)}
+.self-die.picked{border-color:#ffe78e;box-shadow:0 0 8px rgba(255,211,77,.85);background:rgba(255,211,77,.18)}
 .skill-flight-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:30}
 /* 流星拖尾：一串渐隐的小光点，不再是一条长线 */
 .skill-flight-tail circle{fill:#ffe9a0;filter:drop-shadow(0 0 5px #ffcf55)}
