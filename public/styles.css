@@ -1153,8 +1153,22 @@ body:before{
 .self-die{display:inline-flex;cursor:pointer;border-radius:4px;padding:1px;border:1px solid transparent}
 .self-die:hover{border-color:var(--brass-light)}
 .self-die.picked{border-color:#ffe78e;box-shadow:0 0 8px rgba(255,211,77,.85);background:rgba(255,211,77,.18)}
-.skill-flight-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:30}
-/* 流星拖尾：一串渐隐的小光点，不再是一条长线 */
+/* 点击头像查看角色技能：与开盅弹层同风格的说明卡 */
+.role-info{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+.role-info[hidden]{display:none}
+.role-info-card{position:relative;width:min(300px,80vw);max-height:82vh;overflow-y:auto;padding:16px;display:grid;gap:10px;color:var(--paper);background:rgba(25,16,10,.98);border:2px solid var(--brass);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.8),0 0 18px rgba(227,187,98,.2)}
+.role-info-close{position:absolute;top:6px;right:8px;width:24px;height:24px;border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.role-info-head{display:flex;align-items:center;gap:10px}
+.role-info-avatar{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--brass);background:#24170d;display:flex;align-items:center;justify-content:center;font-size:22px}
+.role-info-avatar img{width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+.role-info-title{display:grid;gap:2px;min-width:0}
+.role-info-name{font-size:14px;font-weight:700;color:var(--paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.role-info-role{font-size:11px;color:var(--brass-light)}
+.role-info-ability{padding:6px 8px;border-radius:6px;border:1px solid var(--brass-dark);background:rgba(0,0,0,.3);font-size:12px;font-weight:700;color:var(--brass-light);text-align:center}
+.role-info-effect{margin:0;font-size:11px;line-height:1.6;color:var(--paper)}
+.role-info-status{font-size:10px;color:var(--muted);text-align:center}
+.role-info-ok{min-height:36px;border-radius:6px;border:1px solid var(--brass-light);background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;font-size:12px;font-weight:700;cursor:pointer}
+.skill-flight-layer{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:30}/* 流星拖尾：一串渐隐的小光点，不再是一条长线 */
 .skill-flight-tail circle{fill:#ffe9a0;filter:drop-shadow(0 0 5px #ffcf55)}
 .skill-flight-star{fill:#fff6c2;font-size:30px;text-anchor:middle;dominant-baseline:central}
 .skill-flight-burst{transform-box:fill-box;transform-origin:center}

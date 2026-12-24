@@ -257,7 +257,17 @@ function bindEvents() {
       // 多开模式：点击头像切换选中
       if (state.openMode === 'multi') return toggleMultiTarget(target, tile);
       if (tile.classList.contains('targetable')) return chooseOpenTarget(target, tile);
+      return;
     }
+    // 不在技能/开盅选人时：点头像查看该玩家的角色技能说明
+    showRoleInfo(target);
+  });
+
+  // 角色技能说明卡：关闭
+  $('#roleInfoClose').addEventListener('click', hideRoleInfo);
+  $('#roleInfoOk').addEventListener('click', hideRoleInfo);
+  $('#roleInfo').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) hideRoleInfo();
   });
 
   $('#openBtn').addEventListener('click', () => {
@@ -364,6 +374,7 @@ function enterTargetingMode(roleId) {
 
   state.activeSkill = roleId;
   state.magicianSelfDie = null;
+  hideRoleInfo();
   $('#gameBoard').classList.add('targeting');
   candidates.forEach(p => {
     const tile = $('#gameBoard').querySelector(`[data-player-id="${p.id}"]`);
@@ -542,6 +553,7 @@ function showSkillFlight(fromIndex, toIndex, label) {
 function beginOpenChallenge(mode = 'single') {
   if (state.roundOpened) return setStatus('本局已经开盅');
   if (!state.allRolled) return setStatus('等所有玩家都摇完骰子后才能开盅');
+  hideRoleInfo();
   if (state.activeSkill) exitTargetingMode();
   if (state.openTargeting) exitOpenTargeting();
   const me = state.players[0];
@@ -1332,6 +1344,7 @@ function applySnapshot(snapshot) {
       state.diceLayout = null;
       state.lastSelfResult = '';
       $('#openConfirm').hidden = true;
+      hideRoleInfo();
       $('#gameBoard').classList.remove('targeting', 'multi-open');
       document.querySelectorAll('.player-tile').forEach(tile => tile.classList.remove('targetable', 'open-selected', 'skill-targeted'));
     }
@@ -1478,6 +1491,31 @@ function syncPlayerRoleDisplays() {
 // 开始游戏由房主在服务端触发，客户端只负责渲染快照
 
 // 渲染四名对手到：顶部 2、左 1、右 1
+// 点击头像查看角色技能：展示头像特写、角色名与技能效果
+function showRoleInfo(player) {
+  const role = player?.role;
+  if (!role) return;
+  const avatar = $('#roleInfoAvatar');
+  avatar.innerHTML = (role.avatar || role.img)
+    ? `<img src="${role.avatar || role.img}" alt="${role.name}">`
+    : `<span>${role.icon || '🎲'}</span>`;
+  $('#roleInfoName').textContent = player.name;
+  $('#roleInfoRole').textContent = `${role.name} · ${role.title || role.ability || ''}`;
+  $('#roleInfoAbility').textContent = role.ability || role.name;
+  $('#roleInfoEffect').textContent = role.effect || '';
+  let status;
+  if (role.passive) status = '被动技能，无需发动';
+  else if (player.skillUsed) status = '本局技能已发动';
+  else if (state.allRolled) status = '本局技能可发动';
+  else status = '全体玩家摇完骰子后可发动';
+  $('#roleInfoStatus').textContent = status;
+  $('#roleInfo').hidden = false;
+}
+
+function hideRoleInfo() {
+  $('#roleInfo').hidden = true;
+}
+
 function renderGamePlayers() {
   const others = state.players.slice(1, 5);
   const tile = (p) => {

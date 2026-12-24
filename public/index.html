@@ -324,6 +324,24 @@
         </div>
       </section>
 
+      <!-- 非技能选人时，点击玩家头像查看该角色的技能说明 -->
+      <section class="role-info" id="roleInfo" hidden>
+        <div class="role-info-card">
+          <button class="role-info-close" id="roleInfoClose" aria-label="关闭">×</button>
+          <div class="role-info-head">
+            <div class="role-info-avatar" id="roleInfoAvatar"></div>
+            <div class="role-info-title">
+              <span class="role-info-name" id="roleInfoName">玩家</span>
+              <span class="role-info-role" id="roleInfoRole">角色</span>
+            </div>
+          </div>
+          <div class="role-info-ability" id="roleInfoAbility">技能</div>
+          <p class="role-info-effect" id="roleInfoEffect">效果</p>
+          <div class="role-info-status" id="roleInfoStatus"></div>
+          <button class="role-info-ok" id="roleInfoOk">知道了</button>
+        </div>
+      </section>
+
       <svg class="skill-flight-layer" id="skillFlightLayer" aria-hidden="true"></svg>
       <div class="skill-flight-label" id="skillFlightLabel" hidden></div>
 
