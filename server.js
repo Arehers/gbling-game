@@ -169,7 +169,8 @@ function snapshotFor(room, viewerId) {
         rolled: room.rolled.has(player.id),
         score: player.score || 0,
         peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
-        skillUsed: Boolean(player.skillUses[player.roleId])
+        skillUsed: Boolean(player.skillUses[player.roleId]),
+        grudge: Boolean(player.grudge)
       };
     }),
     turnPlayerId: null,
@@ -345,7 +346,11 @@ function useSkill(room, player, payload) {
       break;
     }
     case 'DRUNKARD':
-      return { error: '酒鬼是被动角色，不需要发动技能。' };
+    case 'ALCHEMIST':
+    case 'GIANTBABY':
+    case 'KILLJOY':
+    case 'AVENGER':
+      return { error: '这个角色是被动技能，不需要发动。' };
     default:
       return { error: '这个角色没有主动技能。' };
   }
@@ -390,7 +395,30 @@ function runAction(room, player, payload) {
     const settlement = GameCore.settleOpen(room.players, player.id, cleaned, room.bid);
     room.settlement = settlement;
     room.opened = true;
-    // 计分：每输一次罚 1 杯，酒鬼在场再额外 1 杯，累计成负数分数
+    // 复仇者：上一局被记仇的人这一局若输掉，额外罚 1 杯（标记只存一局）
+    for (const item of settlement) {
+      if (!item.loserId) continue;
+      const loser = room.players.find(p => p.id === item.loserId);
+      if (!loser || !loser.grudge || loser.grudge.round >= room.round) continue;
+      item.extraCups = (item.extraCups || 0) + 1;
+      item.revengeCup = 1;
+      item.penaltyNote = `${item.penaltyNote ? `${item.penaltyNote}；` : ''}复仇者的「仇」标记让 ${loser.name} 多罚 1 杯`;
+      loser.grudge = null;
+    }
+    // 复仇者被开且输掉 → 给开他的人记仇，下一局生效
+    for (const item of settlement) {
+      if (!item.loserId || item.loserId !== item.targetId) continue;
+      const loser = room.players.find(p => p.id === item.loserId);
+      if (!loser || loser.roleId !== 'AVENGER') continue;
+      const opener = room.players.find(p => p.id === item.openerId);
+      if (!opener || opener.id === loser.id) continue;
+      opener.grudge = { fromId: loser.id, fromName: loser.name, round: room.round };
+    }
+    // 过期没用掉的记仇标记清除
+    for (const item of room.players) {
+      if (item.grudge && item.grudge.round < room.round) item.grudge = null;
+    }
+    // 计分：每输一次罚 1 杯，酒鬼与复仇标记各自再额外 1 杯，累计成负数分数
     for (const item of settlement) {
       if (!item.loserId) continue;
       const loser = room.players.find(p => p.id === item.loserId);
@@ -403,6 +431,8 @@ function runAction(room, player, payload) {
         item.zhai ? '斋' : '',
         item.straight ? `顺子${item.straightPlayers.length ? '·' + item.straightPlayers.join('/') : ''}` : '',
         item.leopard ? `豹子${item.leopardPlayers.length ? '·' + item.leopardPlayers.join('/') : ''}` : '',
+        item.killjoyCut ? `扫兴-${item.killjoyCut}` : '',
+        item.revengeCup ? '仇+1杯' : '',
         item.extraCups ? `酒鬼+${item.extraCups}杯` : ''
       ].filter(Boolean).join('，');
       return `开${item.name}：${item.count}个${item.face}点${tags ? `（${tags}）` : ''}，全场${item.total}个 → ${loserName}输`;

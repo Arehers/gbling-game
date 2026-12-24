@@ -345,7 +345,9 @@ function activateRoleSkill() {
   const me = state.players[0];
   const roleId = me?.role?.id || state.role?.id;
   if (!roleId) return;
-  if (roleId === 'DRUNKARD') return setStatus('酒鬼是被动角色，开盅结算时自动生效');
+  if (roleId === 'DRUNKARD' || roleId === 'ALCHEMIST' || roleId === 'GIANTBABY' || roleId === 'KILLJOY' || roleId === 'AVENGER') {
+    return setStatus('这个角色是被动技能，结算时自动生效');
+  }
   if (state.skillUses[roleId]) return setStatus('这个技能本局已经用过了');
 
   // 指向性技能先进入选人模式，点选目标后再提交
@@ -406,6 +408,7 @@ function skillButtonLabel(roleId) {
   if (roleId === 'PEEKER') return '窥子';
   if (roleId === 'SIX_KING') return '加二';
   if (roleId === 'DRUNKARD') return '被动';
+  if (roleId === 'ALCHEMIST' || roleId === 'GIANTBABY' || roleId === 'KILLJOY' || roleId === 'AVENGER') return '被动';
   return '技能';
 }
 
@@ -742,7 +745,7 @@ function confirmOpenChallenge() {
 
 function updateTurnControls() {
   const inRound = state.phase === 'game' && !state.roundOpened;
-  const passiveRole = state.players[0]?.role?.id === 'DRUNKARD';
+  const passiveRole = Boolean(state.players[0]?.role?.passive);
   const skillUsed = Boolean(state.players[0]?.skillUsed);
   // 技能与开盅都必须等全体玩家摇完骰子
   $('#skillBtn').disabled = !inRound || !state.allRolled || passiveRole || skillUsed;
@@ -1035,8 +1038,10 @@ function updateBidStatus() {
       if (item.zhai) tags.push('斋');
       if (item.straight) tags.push(`顺子${item.straightPlayers?.length ? '·' + item.straightPlayers.join('/') : ''}`);
       if (item.leopard) tags.push(`豹子${item.leopardPlayers?.length ? '·' + item.leopardPlayers.join('/') : ''}`);
+      if (item.killjoyCut) tags.push(`扫兴-${item.killjoyCut}`);
+      if (item.revengeCup) tags.push('仇+1杯');
       const tagText = tags.length ? `（${tags.join('，')}）` : '';
-      const drinkText = item.extraCups ? `；酒鬼：额外罚 ${item.extraCups} 杯` : '';
+      const drinkText = item.extraCups ? `；额外罚 ${item.extraCups} 杯` : '';
       return `开${item.name}：喊${item.count}个${item.face}点${tagText}，全场${item.total}个 → ${loser?.name || '玩家'}输${drinkText}`;
     });
     if (lines.length) setStatus(lines.join('；'));
@@ -1539,6 +1544,7 @@ function renderGamePlayers() {
         <div class="tile-avatar-wrap">
           <div class="tile-avatar">${(role.avatar || role.img) ? `<img src="${role.avatar || role.img}" alt="${p.name}">` : `<span>${role.icon}</span>`}</div>
           <span class="tile-score ${score < 0 ? 'neg' : 'zero'}" title="累计被罚杯数">${score}</span>
+          ${p.grudge ? '<span class="tile-grudge" title="复仇者的记仇：输掉要多罚 1 杯">仇</span>' : ''}
         </div>
         <div class="tile-meta">
           <span class="tile-name">${p.name}</span>

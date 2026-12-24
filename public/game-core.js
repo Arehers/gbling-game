@@ -19,7 +19,11 @@
     { id: 'BLIND', name: '盲目者', title: '只在开盅见分晓', ability: '盲骰', img: 'cards/opt/blind-human.jpg', icon: '🎲', mark: '盲', effect: '固定六骰；开盅前隐藏。纯豹子九个，其他豹子八个。' },
     { id: 'PEEKER', name: '窥子', title: '暗中窥得一眼', ability: '窥骰', img: 'cards/opt/peeker-human.jpg', icon: '🕵️', mark: '窥', effect: '查看目标骰子众数；并列随机。本局不能开该玩家。' },
     { id: 'GAMBLER', name: '赌徒', title: '再摇一次定输赢', ability: '孤注一掷', img: 'cards/opt/gambler-human.jpg', icon: '🎲', mark: '摇', effect: '主动重摇全部骰子，结果随机；每局一次。' },
-    { id: 'DRUNKARD', name: '酒鬼', title: '越喝越上头', ability: '千杯不醉', img: 'cards/opt/drunkard-human.jpg', avatar: 'cards/opt/drunkard-avatar.jpg', icon: '🍺', mark: '酒', passive: true, effect: '被动：你参与的开盅结算，输家额外罚 1 杯酒。' }
+    { id: 'DRUNKARD', name: '酒鬼', title: '越喝越上头', ability: '千杯不醉', img: 'cards/opt/drunkard-human.jpg', avatar: 'cards/opt/drunkard-avatar.jpg', icon: '🍺', mark: '酒', passive: true, effect: '被动：你参与的开盅结算，输家额外罚 1 杯酒。' },
+    { id: 'ALCHEMIST', name: '炼金术士', title: '以六代一', ability: '点石成金', img: 'cards/opt/alchemist-human.jpg', icon: '⚗️', mark: '炼', passive: true, effect: '被动：6 点可以当 1 点使用（等同万能）。代价：永远不会出现豹子。' },
+    { id: 'GIANTBABY', name: '巨婴', title: '哭给你看', ability: '巨婴索抱', img: 'cards/opt/giantbaby-human.jpg', icon: '🍼', mark: '婴', passive: true, effect: '被动：你输掉本局时，可以拉一位玩家一起喝下同等杯数（线下结算）。' },
+    { id: 'KILLJOY', name: '扫兴大王', title: '一盆冷水', ability: '扫兴一减', img: 'cards/opt/killjoy-human.jpg', icon: '👑', mark: '扫', passive: true, effect: '被动：全场 1 点数量达到「玩家人数+2」时，该次结算总数减 2。' },
+    { id: 'AVENGER', name: '复仇者', title: '这账我记下了', ability: '记仇一击', img: 'cards/opt/avenger-human.jpg', icon: '🩸', mark: '仇', passive: true, effect: '被动：被开且输掉后，开你的人头像旁出现「仇」标记；该玩家下一局输掉时多罚 1 杯。' }
   ];
 
   const ROLE_MAP = Object.fromEntries(ROLES.map(role => [role.id, role]));
@@ -96,11 +100,15 @@
   function countPlayerForFace(player, face, zhai) {
     const base = (player?.dice || []).slice();
     const bonus = Math.max(0, Number(player?.bonusSixes) || 0);
+    const alchemist = player?.roleId === 'ALCHEMIST';
     const wildEnabled = !zhai && face !== 1;
+    // 炼金术士的 6 点等同于万能 1；斋喊 1 时也当 1 点算
+    const sixAsWild = alchemist && (wildEnabled || face === 1);
     if (isStraight(base)) {
       return { total: 0, leopard: false, wild: 0, bonus, straight: true };
     }
-    const allSame = base.length > 0 && base.every(die => die === base[0]);
+    // 炼金术士没有豹子
+    const allSame = !alchemist && base.length > 0 && base.every(die => die === base[0]);
     let total = 0;
     let leopard = false;
     let wild = 0;
@@ -119,6 +127,7 @@
     if (!leopard) {
       for (const die of base) {
         if (die === face) total += 1;
+        else if (sixAsWild && die === 6) { total += 1; wild += 1; }
         else if (wildEnabled && die === 1) { total += 1; wild += 1; }
       }
     }
@@ -132,13 +141,24 @@
   // bid 用来判断被开者喊数时是否喊了“斋”
   function settleOpen(players, openerId, claims, bid) {
     const opener = players.find(player => player.id === openerId);
+    // 扫兴大王：统计全场真实 1 点数量
+    const onesOnTable = players.reduce(
+      (sum, player) => sum + (player.dice || []).filter(die => die === 1).length, 0
+    );
+    const killjoy = players.find(player => player.roleId === 'KILLJOY');
     return claims.map(claim => {
       const target = players.find(player => player.id === claim.targetId);
       const zhai = Boolean(claim.zhai !== undefined
         ? claim.zhai
         : (bid && bid.playerId === claim.targetId && Number(bid.face) === Number(claim.face) && bid.zhai));
       const parts = players.map(player => countPlayerForFace(player, Number(claim.face), zhai));
-      const total = parts.reduce((sum, part) => sum + part.total, 0);
+      const rawTotal = parts.reduce((sum, part) => sum + part.total, 0);
+      // 扫兴大王：1 点数量达到「人数+2」时本次结算总数减 2（斋喊 1 也生效）
+      const killjoyActive = Boolean(killjoy)
+        && onesOnTable >= players.length + 2
+        && (!zhai || Number(claim.face) === 1);
+      const killjoyCut = killjoyActive ? 2 : 0;
+      const total = Math.max(0, rawTotal - killjoyCut);
       const leopardPlayers = players
         .filter((player, index) => parts[index].leopard)
         .map(player => player.name);
@@ -153,10 +173,14 @@
       if (target && target.roleId === 'DRUNKARD' && target.id !== openerId) drunkards.push(target.name);
       return {
         targetId: claim.targetId,
+        openerId,
         name: target ? target.name : '对手',
         face: Number(claim.face),
         count: Number(claim.count),
         total,
+        rawTotal,
+        killjoyCut,
+        onesOnTable,
         zhai,
         wild: parts.reduce((sum, part) => sum + part.wild, 0),
         leopard: leopardPlayers.length > 0,
