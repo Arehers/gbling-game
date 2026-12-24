@@ -786,6 +786,16 @@ body:before{
   box-shadow:0 0 0 2px rgba(122,86,32,.45),0 4px 10px var(--shadow);
 }
 .tile-avatar-wrap{position:relative;flex:none;display:flex;align-items:center;justify-content:center}
+/* 计分板：输的杯数用负数显示在头像下沿 */
+.tile-score{
+  position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);
+  min-width:22px;padding:0 5px;height:15px;line-height:14px;
+  border-radius:8px;border:1px solid rgba(255,138,116,.65);
+  background:rgba(48,10,7,.95);color:#ff9b8a;
+  font-size:9px;font-weight:700;text-align:center;letter-spacing:0;
+  box-shadow:0 2px 6px rgba(0,0,0,.65);z-index:2;
+}
+.tile-score.zero{color:#a2958a;border-color:rgba(227,187,98,.3);background:rgba(12,8,4,.9)}
 /* 窥子专属：被窥探玩家信息以文字显示在角色名下方，不再悬浮骰子 */
 .peek-hint{
   font-size:9px;line-height:1.2;color:#f0c987;

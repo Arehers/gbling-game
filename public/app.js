@@ -1531,10 +1531,13 @@ function renderGamePlayers() {
     const peekHint = peekFace
       ? `<span class="peek-hint" title="窥骰结果，仅你可见">窥·${peekFace}点最多</span>`
       : '';
+    // 计分板：输一次记 -1，酒鬼在场再额外 -1，累计显示在头像下方
+    const score = typeof p.score === 'number' ? p.score : 0;
     return `
       <div class="player-tile ${isTurn ? 'turn' : ''}" data-player-id="${p.id}">
         <div class="tile-avatar-wrap">
           <div class="tile-avatar">${(role.avatar || role.img) ? `<img src="${role.avatar || role.img}" alt="${p.name}">` : `<span>${role.icon}</span>`}</div>
+          <span class="tile-score ${score < 0 ? 'neg' : 'zero'}" title="累计被罚杯数">${score}</span>
         </div>
         <div class="tile-meta">
           <span class="tile-name">${p.name}</span>

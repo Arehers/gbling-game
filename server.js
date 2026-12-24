@@ -77,6 +77,7 @@ function createPlayer(name, roleId, existing = []) {
     ready: false,
     dice: [],
     bonusSixes: 0,
+    score: 0,
     skillUses: {},
     peek: null,
     privateResult: '',
@@ -166,6 +167,7 @@ function snapshotFor(room, viewerId) {
         bonusSixes: bonus,
         dice,
         rolled: room.rolled.has(player.id),
+        score: player.score || 0,
         peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
         skillUsed: Boolean(player.skillUses[player.roleId])
       };
@@ -383,6 +385,12 @@ function runAction(room, player, payload) {
     const settlement = GameCore.settleOpen(room.players, player.id, cleaned, room.bid);
     room.settlement = settlement;
     room.opened = true;
+    // 计分：每输一次罚 1 杯，酒鬼在场再额外 1 杯，累计成负数分数
+    for (const item of settlement) {
+      if (!item.loserId) continue;
+      const loser = room.players.find(p => p.id === item.loserId);
+      if (loser) loser.score = (loser.score || 0) - (1 + (item.extraCups || 0));
+    }
     const summary = settlement.map(item => {
       const loser = room.players.find(p => p.id === item.loserId);
       const loserName = loser ? loser.name : '玩家';
