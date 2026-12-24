@@ -311,6 +311,11 @@ function useSkill(room, player, payload) {
     }
     case 'PEEKER': {
       const visibleDice = [...target.dice, ...Array(target.bonusSixes || 0).fill(6)];
+      if (GameCore.isStraight(target.dice)) {
+        player.peek = { targetId: target.id, face: 0 };
+        player.privateResult = `窥骰：${target.name} 是顺子，什么都不算；本局不能开他/她。`;
+        break;
+      }
       const face = GameCore.mostCommonFace(visibleDice);
       player.peek = { targetId: target.id, face };
       player.privateResult = `窥骰：${target.name} 的骰子里 ${face} 点最多；本局不能开他/她。`;
@@ -396,6 +401,7 @@ function runAction(room, player, payload) {
       const loserName = loser ? loser.name : '玩家';
       const tags = [
         item.zhai ? '斋' : '',
+        item.straight ? `顺子${item.straightPlayers.length ? '·' + item.straightPlayers.join('/') : ''}` : '',
         item.leopard ? `豹子${item.leopardPlayers.length ? '·' + item.leopardPlayers.join('/') : ''}` : '',
         item.extraCups ? `酒鬼+${item.extraCups}杯` : ''
       ].filter(Boolean).join('，');

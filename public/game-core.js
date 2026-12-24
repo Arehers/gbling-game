@@ -80,7 +80,15 @@
     return diceCount + 1;
   }
 
+  // 顺子：5 颗或 6 颗点数全不相同（如 12345、23456、123456），整手按 0 计算
+  function isStraight(dice) {
+    const list = dice || [];
+    if (list.length < 5) return false;
+    return new Set(list).size === list.length;
+  }
+
   // 单个玩家在某个点数上贡献的个数
+  // - 顺子（全不同）：本手什么都不算，0 个
   // - 不斋且喊的不是 1：1 点当万能骰
   // - 斋：只算实际点数，1 不再万能
   // - 豹子只在整盅完全相同时成立，且只按基础骰判断
@@ -89,6 +97,9 @@
     const base = (player?.dice || []).slice();
     const bonus = Math.max(0, Number(player?.bonusSixes) || 0);
     const wildEnabled = !zhai && face !== 1;
+    if (isStraight(base)) {
+      return { total: 0, leopard: false, wild: 0, bonus, straight: true };
+    }
     const allSame = base.length > 0 && base.every(die => die === base[0]);
     let total = 0;
     let leopard = false;
@@ -113,7 +124,7 @@
     }
 
     if (face === 6) total += bonus;
-    return { total, leopard, wild, bonus };
+    return { total, leopard, wild, bonus, straight: false };
   }
 
   // 开盅结算：统计全场该点数的实际个数
@@ -131,6 +142,9 @@
       const leopardPlayers = players
         .filter((player, index) => parts[index].leopard)
         .map(player => player.name);
+      const straightPlayers = players
+        .filter((player, index) => parts[index].straight)
+        .map(player => player.name);
       const claimTrue = total >= Number(claim.count);
       const loserId = claimTrue ? openerId : claim.targetId;
       const loser = players.find(player => player.id === loserId);
@@ -147,6 +161,8 @@
         wild: parts.reduce((sum, part) => sum + part.wild, 0),
         leopard: leopardPlayers.length > 0,
         leopardPlayers,
+        straight: straightPlayers.length > 0,
+        straightPlayers,
         claimTrue,
         loserId,
         extraCups: drunkards.length,
@@ -182,6 +198,7 @@
     mostCommonFace,
     countPlayerForFace,
     leopardScore,
+    isStraight,
     settleOpen,
     randomUniqueRoles
   };

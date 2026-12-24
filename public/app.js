@@ -1033,6 +1033,7 @@ function updateBidStatus() {
       const loser = state.players.find(player => player.id === item.loserId);
       const tags = [];
       if (item.zhai) tags.push('斋');
+      if (item.straight) tags.push(`顺子${item.straightPlayers?.length ? '·' + item.straightPlayers.join('/') : ''}`);
       if (item.leopard) tags.push(`豹子${item.leopardPlayers?.length ? '·' + item.leopardPlayers.join('/') : ''}`);
       const tagText = tags.length ? `（${tags.join('，')}）` : '';
       const drinkText = item.extraCups ? `；酒鬼：额外罚 ${item.extraCups} 杯` : '';
