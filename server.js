@@ -106,6 +106,7 @@ function createRoom(player, mode = GameCore.MODES.ROLE) {
     round: 0,
     players: [player],
     turnIndex: 0,
+    direction: 1,
     bid: null,
     opened: false,
     openedBy: null,
@@ -258,6 +259,7 @@ function deal(room) {
     player.ready = true;
   });
   room.turnIndex = 0;
+  room.direction = 1;
   room.bid = null;
   room.opened = false;
   room.openedBy = null;
@@ -275,6 +277,7 @@ function resetToLobby(room, text) {
   room.status = 'lobby';
   room.round = 0;
   room.turnIndex = 0;
+  room.direction = 1;
   room.bid = null;
   room.opened = false;
   room.openedBy = null;
@@ -303,11 +306,29 @@ function useSkill(room, player, payload) {
   const target = room.players.find(item => item.id === payload.targetId && item.id !== player.id);
   const needTarget = ['YAO_JI', 'MAGICIAN', 'PEEKER'].includes(player.roleId);
   if (needTarget && !target) return { error: '请选择一名对手。' };
+  let extraNotice = '';
 
   switch (player.roleId) {
     case 'GAMBLER': {
       player.dice = GameCore.createDice(player.dice.length || GameCore.diceCountFor(player.roleId));
       player.privateResult = '孤注一掷：你的骰子已全部重摇。';
+      break;
+    }
+    case 'MIRROR': {
+      if (!player.dice.length) return { error: '没有可以翻转的骰子。' };
+      const before = player.dice.slice();
+      player.dice = player.dice.map(die => 7 - die);
+      player.privateResult = `镜面翻转：${before.join('、')} → ${player.dice.join('、')}，按新点数结算。`;
+      break;
+    }
+    case 'COACH': {
+      const order = room.players;
+      const index = order.findIndex(item => item.id === player.id);
+      room.direction = -(room.direction || 1);
+      const step = room.direction;
+      const next = order.length > 1 ? order[(index + step + order.length) % order.length] : player;
+      player.privateResult = `方向反转：现在${step > 0 ? '顺时针' : '逆时针'}，从 ${next.name} 继续。`;
+      extraNotice = `${player.name} 打起转向灯：方向反了，从 ${next.name} 继续`;
       break;
     }
     case 'JESTER': {
@@ -389,6 +410,7 @@ function useSkill(room, player, payload) {
 
   player.skillUses[player.roleId] = true;
   pushNotice(room, `${player.name}（${role.name}）发动了技能「${role.ability}」`);
+  if (extraNotice) pushNotice(room, extraNotice);
   return { ok: true };
 }
 

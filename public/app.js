@@ -615,8 +615,19 @@ function activateRoleSkill() {
     return enterTargetingMode(roleId);
   }
   if (roleId === 'GAMBLER') animateShake();
+  if (roleId === 'MIRROR') flipSelfDice();
   $('#skillBtn').disabled = true;
   sendAction({ type: 'skill' });
+}
+
+// 镜妖翻转时给骰子栏做一个翻面动画
+function flipSelfDice() {
+  const box = $('#selfDice');
+  if (!box) return;
+  box.classList.remove('flipping');
+  void box.offsetWidth;
+  box.classList.add('flipping');
+  setTimeout(() => box.classList.remove('flipping'), 700);
 }
 
 const TARGET_SKILLS = {
@@ -669,6 +680,8 @@ function skillButtonLabel(roleId) {
   if (roleId === 'GAMBLER') return '重摇';
   if (roleId === 'PEEKER') return '窥子';
   if (roleId === 'SIX_KING') return '加二';
+  if (roleId === 'MIRROR') return '翻转';
+  if (roleId === 'COACH') return '转向';
   if (roleId === 'DRUNKARD') return '被动';
   if (roleId === 'ALCHEMIST' || roleId === 'GIANTBABY' || roleId === 'KILLJOY') return '被动';
   return '技能';

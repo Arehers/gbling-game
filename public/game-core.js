@@ -26,6 +26,8 @@
     { id: 'BLIND', name: '盲目者', title: '只在开盅见分晓', ability: '盲骰', img: 'cards/opt/blind-human.jpg', icon: '🎲', mark: '盲', effect: '固定六骰；开盅前隐藏。纯豹子九个，其他豹子八个。' },
     { id: 'PEEKER', name: '窥子', title: '暗中窥得一眼', ability: '窥骰', img: 'cards/opt/peeker-human.jpg', icon: '🕵️', mark: '窥', effect: '查看目标骰子众数；并列随机。本局不能开该玩家。' },
     { id: 'GAMBLER', name: '赌徒', title: '再摇一次定输赢', ability: '孤注一掷', img: 'cards/opt/gambler-human.jpg', icon: '🎲', mark: '摇', effect: '主动重摇全部骰子，结果随机；每局一次。' },
+    { id: 'MIRROR', name: '镜妖', title: '点数一翻两瞪眼', ability: '镜面翻转', img: 'cards/opt/mirror-human.jpg', icon: '🪞', mark: '镜', effect: '每局一次：把你全部骰子按「7 减原点数」翻转（1↔6、2↔5、3↔4），翻转后按新点数正常参与结算与豹子判定。' },
+    { id: 'COACH', name: '驾校教练', title: '该掉头了', ability: '方向反转', img: 'cards/opt/coach-human.jpg', icon: '🚗', mark: '转', effect: '每局一次：立即反转当前方向并全场播报，从你反方向的下一家继续。' },
     { id: 'DRUNKARD', name: '酒鬼', title: '越喝越上头', ability: '千杯不醉', img: 'cards/opt/drunkard-human.jpg', avatar: 'cards/opt/drunkard-avatar.jpg', icon: '🍺', mark: '酒', passive: true, effect: '被动：你参与的开盅结算，输家额外罚 1 杯酒。' },
     { id: 'ALCHEMIST', name: '炼金术士', title: '以六代一', ability: '点石成金', img: 'cards/opt/alchemist-human.jpg', icon: '⚗️', mark: '炼', passive: true, effect: '被动：6 点可以当 1 点使用（等同万能）。代价：永远不会出现豹子。' },
     { id: 'GIANTBABY', name: '巨婴', title: '哭给你看', ability: '巨婴索抱', img: 'cards/opt/giantbaby-human.jpg', icon: '🍼', mark: '婴', passive: true, effect: '被动：你输掉本局时，可以拉一位玩家一起喝下同等杯数（线下结算）。' },
