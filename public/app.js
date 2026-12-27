@@ -525,7 +525,7 @@ function bindEvents() {
     state.magicianSelfDie = index;
     renderDicePlate();
     const face = state.players[0]?.dice?.[index];
-    setStatus(`已选第 ${index + 1} 颗（${face} 点），再点一名玩家头像完成换位`);
+    setStatus(`已选第 ${index + 1} 颗（${face} 点），这颗会常亮；再点一名玩家头像完成换位`);
   });
   $('#fullscreenBtn').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreenButton);
@@ -622,7 +622,7 @@ function activateRoleSkill() {
 const TARGET_SKILLS = {
   PEEKER: { label: '窥骰', hint: '窥子发动：点击一名玩家头像窥视其骰子' },
   YAO_JI: { label: '偷骰废骰', hint: '幺鸡发动：点击一名玩家头像废掉其两颗一点骰' },
-  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：先点你自己骰子栏里要换出的那一颗，再点一名玩家头像' }
+  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：骰盅里五颗骰子会发亮，点一颗选中（选中后常亮、其余变暗），再点玩家头像完成交换' }
 };
 
 // 进入指向技能选人模式：候选头像闪烁，等待点选
@@ -1145,7 +1145,9 @@ function renderCup() {
   }
 
   if (parts.plate) {
-    const reveal = diceHiddenForViewer() ? 0 : smoothstep(CUP_MOTION.DICE_FADE[0], CUP_MOTION.DICE_FADE[1], p);
+    // 魔术师选骰时强制显示骰子，不依赖盅盖进度，保证五颗骰子始终可见可点
+    const picking = state.activeSkill === 'MAGICIAN';
+    const reveal = picking ? 1 : (diceHiddenForViewer() ? 0 : smoothstep(CUP_MOTION.DICE_FADE[0], CUP_MOTION.DICE_FADE[1], p));
     parts.plate.style.opacity = reveal.toFixed(3);
     // 骰子整体放大：对骰盘做 2D 等比缩放（不进入 3D 变换链），保证立方体与点数不变形
     const plateScale = (0.96 + reveal * 0.04) * CUP_MOTION.DICE_SCALE;
@@ -2044,7 +2046,10 @@ function renderDicePlate() {
   const dice = canSeeDice && Array.isArray(me?.dice) ? me.dice : [];
   const plate = $('#dicePlate');
   if (!dice.length) {
-    if (plate) plate.innerHTML = '';
+    if (plate) {
+      plate.innerHTML = '';
+      plate.classList.remove('picking', 'has-pick');
+    }
     state.diceLayout = null;
     return;
   }
@@ -2098,6 +2103,12 @@ function renderDicePlate() {
   }).join('');
 
   plate.innerHTML = shadows.join('') + cubes;
+  // 选骰中：整盘接管点击与层级；选中一颗后其余骰子熄灭
+  const picking = state.activeSkill === 'MAGICIAN';
+  plate.classList.toggle('picking', picking);
+  plate.classList.toggle('has-pick', picking && state.magicianSelfDie !== null);
+  // 直接控制显隐，避免盅盖还没揭开时骰子透明而点不到
+  plate.style.opacity = (picking || cupMotion.opened) ? '1' : '0';
 }
 
 // 启动
