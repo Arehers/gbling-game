@@ -473,7 +473,7 @@ function bindEvents() {
 
   // 退出房间
   $('#exitBtn').addEventListener('click', () => {
-    if (state.phase === 'game' && !window.confirm('退出会让本局重置，确定要退出吗？')) return;
+    if (state.phase === 'game' && !window.confirm('离开后座位和角色会保留，下次用相同昵称 + 房间码就能回到这局。确定离开吗？')) return;
     leaveRoom();
   });
 
@@ -1480,7 +1480,9 @@ function enterRoom(data) {
   $('#roomDisplay').textContent = data.code;
   $('#roomShare').hidden = false;
   history.replaceState({}, '', `${location.pathname}?room=${data.code}`);
-  setRoomTip('把房间号或邀请链接发给朋友，人到齐后所有人点准备。');
+  setRoomTip(data.rejoin
+    ? '已回到你原来的座位，角色和对局进度都还在。'
+    : '把房间号或邀请链接发给朋友，人到齐后所有人点准备。');
   connectEvents();
   applySnapshot(data.snapshot);
 }

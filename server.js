@@ -522,9 +522,21 @@ async function handleRequest(req, res) {
             });
           }
         }
+        // 断线/误退出的玩家凭「昵称 + 房间码」找回原座位（角色、分数、骰子、对局进度都保留）
+        const name = cleanName(body.name);
+        const seat = name ? room.players.find(item => item.name === name && !item.connected) : null;
+        if (seat) {
+          touch(room);
+          return send(res, 200, {
+            code: room.code,
+            playerId: seat.id,
+            token: seat.token,
+            rejoin: true,
+            snapshot: snapshotFor(room, seat.id)
+          });
+        }
         if (room.status === 'playing') return send(res, 409, { error: '这局已经开始了，等下一局再加入。' });
         if (room.players.length >= GameCore.MAX_PLAYERS) return send(res, 409, { error: `房间已满，最多 ${GameCore.MAX_PLAYERS} 位玩家。` });
-        const name = cleanName(body.name);
         if (!name) return send(res, 400, { error: '请先填写玩家昵称。' });
         if (body.roleId && !GameCore.isValidRole(body.roleId)) return send(res, 400, { error: '角色选择无效。' });
         if (room.players.some(item => item.name === name)) return send(res, 409, { error: '这个昵称已经有人用了，换一个吧。' });
@@ -683,15 +695,20 @@ async function handleRequest(req, res) {
         const body = await readBody(req);
         const player = findPlayer(room, body.playerId, body.token);
         if (!player) return send(res, 200, { ok: true });
-        room.players = room.players.filter(item => item.id !== player.id);
-        if (!room.players.length) {
+        // 不再直接删座位：断线/误退出后靠「昵称 + 房间码」就能回来，对局不丢
+        player.connected = false;
+        const stillHere = room.players.some(item => item.id !== player.id && item.connected);
+        if (!stillHere) {
+          // 所有人都离开这个房间了，才彻底回收
           rooms.delete(room.code);
           streams.delete(room.code);
-          return send(res, 200, { ok: true });
+          return send(res, 200, { ok: true, roomClosed: true });
         }
-        if (room.hostId === player.id) room.hostId = room.players[0].id;
-        if (room.status === 'playing') resetToLobby(room, `${player.name} 离开了房间，对局已重置`);
-        else pushNotice(room, `${player.name} 离开了房间`);
+        if (room.hostId === player.id) {
+          const heir = room.players.find(item => item.connected && item.id !== player.id);
+          if (heir) room.hostId = heir.id;
+        }
+        pushNotice(room, `${player.name} 暂时离开，座位保留`);
         touch(room);
         broadcast(room);
         return send(res, 200, { ok: true });
