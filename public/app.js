@@ -114,6 +114,9 @@ const state = {
   joining: false,
   snapshot: null,
   prevPhase: 'lobby',
+  seatRequests: [],
+  seatPromptId: 0,
+  lastSeatRequest: null,
   noticeHideTimer: null,
   noticeCleanupTimer: null
 };
@@ -444,6 +447,28 @@ function bindEvents() {
 
   // 大厅里也要能退出房间，不然只能刷新页面
   $('#leaveLobbyBtn').addEventListener('click', leaveRoom);
+
+  // 座位交换：点击席位栏里的其他玩家发起申请
+  $('#playerStatus').addEventListener('click', (e) => {
+    const item = e.target.closest('.status-item[data-player-id]');
+    if (!item || state.phase !== 'lobby') return;
+    const targetId = item.dataset.playerId;
+    const incoming = state.seatRequests.find(item2 => item2.toId === state.myId && item2.fromId === targetId);
+    if (incoming) return openSeatSwapPrompt(incoming);
+    if (targetId === state.myId) return;
+    requestSeatSwap(targetId);
+  });
+
+  // 座位交换确认弹窗
+  $('#seatSwapAccept').addEventListener('click', () => respondSeatSwap(true));
+  $('#seatSwapReject').addEventListener('click', () => respondSeatSwap(false));
+  $('#seatSwapClose').addEventListener('click', () => {
+    $('#seatSwapModal').hidden = true;
+    setRoomTip('已收起交换申请，点对方座位可以重新查看。');
+  });
+  $('#seatSwapModal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) $('#seatSwapModal').hidden = true;
+  });
 
   // 角色牌堆：点一下展开，再点一下收起
   $('#deckToggle').addEventListener('click', () => toggleDeck());
@@ -1682,10 +1707,14 @@ function resetLocalRoom() {
     lastNoticeId: 0,
     lastSelfResult: '',
     selfRolled: false,
-    diceLayout: null
+    diceLayout: null,
+    seatRequests: [],
+    seatPromptId: 0,
+    lastSeatRequest: null
   });
   resetCupMotion();
   showOpenResult(false);
+  hideSeatSwapPrompt();
   updateSeats();
   updatePlayerStatus();
   toggleDeck(false);
@@ -1716,6 +1745,7 @@ function applySnapshot(snapshot) {
   state.openedBy = snapshot.openedBy || null;
   state.openedByName = snapshot.openedByName || '';
   state.settlement = snapshot.settlement || [];
+  state.seatRequests = Array.isArray(snapshot.seatRequests) ? snapshot.seatRequests : [];
   const plain = state.mode === 'plain';
   state.players = snapshot.players.map(player => {
     const role = plain ? null : (ROLES.find(item => item.id === player.roleId) || null);
@@ -1752,10 +1782,14 @@ function applySnapshot(snapshot) {
     updateLobbyControls();
     syncRoleCardSelection();
     syncModeControls();
+    syncSeatSwapPrompt();
+    syncSeatSwapTip(me);
   } else {
     $('#setupScreen').hidden = true;
     $('#gameScreen').classList.add('active');
     $('#roomShare').hidden = true;
+    hideSeatSwapPrompt();
+    state.lastSeatRequest = null;
 
     const newRound = prevPhase !== 'game' || prevRound !== snapshot.round;
     if (newRound) {
@@ -1810,13 +1844,26 @@ function updateSeats() {
   container.innerHTML = '';
   const max = state.snapshot?.maxPlayers || GameCore.MAX_PLAYERS;
   const plan = SEAT_PLAN[state.players.length] || SEAT_PLAN[max];
+  const inLobby = state.phase === 'lobby';
+  const outgoing = new Set(state.seatRequests.filter(item => item.fromId === state.myId).map(item => item.toId));
+  const incoming = new Set(state.seatRequests.filter(item => item.toId === state.myId).map(item => item.fromId));
 
   state.players.forEach(player => {
     const pos = SEAT_RING[plan[player.seat] ?? plan[0]] || SEAT_RING[0];
+    const isSelf = player.id === state.myId;
+    const asksMe = incoming.has(player.id);
+    const pending = outgoing.has(player.id);
     const seatEl = document.createElement('button');
     seatEl.type = 'button';
-    seatEl.className = `seat occupied ${player.host ? 'host' : ''}`;
-    seatEl.title = `${player.name}${player.id === state.myId ? '（我）' : ''}${player.ready ? ' · 已准备' : ''}`;
+    const classes = ['seat', 'occupied'];
+    if (player.host) classes.push('host');
+    if (inLobby && !isSelf) classes.push('swappable');
+    if (pending) classes.push('swap-pending');
+    if (asksMe) classes.push('swap-asking');
+    seatEl.className = classes.join(' ');
+    seatEl.title = `${player.name}${isSelf ? '（我）' : ''}${player.ready ? ' · 已准备' : ''}`
+      + `${asksMe ? ' · 想和你交换座位' : ''}${pending ? ' · 等待对方确认交换' : ''}`
+      + `${inLobby && !isSelf && !asksMe && !pending ? ' · 点击交换座位' : ''}`;
     seatEl.style.left = `${pos.x}%`;
     seatEl.style.top = `${pos.y}%`;
 
@@ -1825,8 +1872,21 @@ function updateSeats() {
     const avatar = art
       ? `<img src="${art}" alt="${player.name || ''}">`
       : `<span class="avatar-question">${state.mode === 'plain' ? '🎲' : '?'}</span>`;
+    const tag = asksMe
+      ? '<span class="seat-swap-tag ask">待你确认</span>'
+      : (pending ? '<span class="seat-swap-tag">待确认</span>' : '');
     seatEl.innerHTML = `<span class="seat-avatar">${avatar}</span>
-      <span class="seat-label ${player.id === state.myId ? 'self' : ''}">${player.name}</span>`;
+      <span class="seat-label ${isSelf ? 'self' : ''}">${player.name}</span>${tag}`;
+    seatEl.addEventListener('click', () => {
+      if (!inLobby) return;
+      if (asksMe) {
+        const request = state.seatRequests.find(item => item.toId === state.myId && item.fromId === player.id);
+        if (request) openSeatSwapPrompt(request);
+        return;
+      }
+      if (isSelf) return;
+      requestSeatSwap(player.id);
+    });
     container.appendChild(seatEl);
   });
 }
@@ -1856,7 +1916,9 @@ function updatePlayerStatus() {
     if (p.ready) cls.push('ready');
     if (p.connected === false) cls.push('offline');
     if (isSelf) cls.push('self');
-    const title = `${p.name}${isSelf ? '（我）' : ''}${roleLabel ? ' · ' + roleLabel : ''} · ${badge}`;
+    if (state.phase === 'lobby' && !isSelf && p.connected !== false) cls.push('swappable');
+    const title = `${p.name}${isSelf ? '（我）' : ''}${roleLabel ? ' · ' + roleLabel : ''} · ${badge}`
+      + `${state.phase === 'lobby' && !isSelf && p.connected !== false ? ' · 点击交换座位' : ''}`;
     items.push(`
       <div class="${cls.join(' ')}" data-player-id="${p.id}" title="${title}">
         <span class="status-avatar">${avatar}</span>
@@ -1867,6 +1929,82 @@ function updatePlayerStatus() {
       </div>`);
   }
   container.innerHTML = items.join('');
+}
+
+// ---------- 座位交换：大厅里点击其他玩家发起申请，对方确认后互换座位 ----------
+async function requestSeatSwap(targetId) {
+  if (!state.roomId) return setRoomTip('先加入房间再交换座位。');
+  if (state.phase !== 'lobby') return setRoomTip('对局开始后不能交换座位。');
+  if (targetId === state.myId) return;
+  const target = state.players.find(player => player.id === targetId);
+  if (!target) return;
+  try {
+    const data = await api(`${API_ROOT}/${state.roomId}/seat-swap`, {
+      method: 'POST',
+      body: { playerId: state.myId, token: state.token, targetId }
+    });
+    if (data.snapshot) applySnapshot(data.snapshot);
+    setRoomTip(data.cancelled
+      ? '已取消座位交换申请。'
+      : `已向 ${target.name} 发出座位交换申请，等待对方确认。`);
+  } catch (error) {
+    setRoomTip(error.message);
+  }
+}
+
+async function respondSeatSwap(accept) {
+  const request = state.seatRequests.find(item => item.id === state.seatPromptId)
+    || state.seatRequests.find(item => item.toId === state.myId);
+  if (!request || !state.roomId) return hideSeatSwapPrompt();
+  try {
+    const data = await api(`${API_ROOT}/${state.roomId}/seat-swap/respond`, {
+      method: 'POST',
+      body: { playerId: state.myId, token: state.token, requestId: request.id, accept: Boolean(accept) }
+    });
+    hideSeatSwapPrompt();
+    if (data.snapshot) applySnapshot(data.snapshot);
+    setRoomTip(accept ? '已同意交换座位。' : '已拒绝这次座位交换。');
+  } catch (error) {
+    hideSeatSwapPrompt();
+    setRoomTip(error.message);
+  }
+}
+
+// 有人向我发起交换申请时自动弹出确认框；关闭后不会反复弹，点对方座位可重新打开
+function syncSeatSwapPrompt() {
+  if (state.phase !== 'lobby') return hideSeatSwapPrompt();
+  const request = state.seatRequests.find(item => item.toId === state.myId);
+  if (!request) return hideSeatSwapPrompt();
+  if (state.seatPromptId === request.id) return;
+  openSeatSwapPrompt(request);
+}
+
+function openSeatSwapPrompt(request) {
+  const from = state.players.find(player => player.id === request.fromId);
+  state.seatPromptId = request.id;
+  $('#seatSwapText').textContent = `${from ? from.name : '有玩家'} 想和你交换座位，同意后会按新座位顺序落座。`;
+  $('#seatSwapModal').hidden = false;
+}
+
+function hideSeatSwapPrompt() {
+  state.seatPromptId = 0;
+  const modal = $('#seatSwapModal');
+  if (modal) modal.hidden = true;
+}
+
+// 申请结束后的提示：座位被互换说明对方同意了，否则视为未生效
+function syncSeatSwapTip(me) {
+  const pending = state.seatRequests.find(item => item.fromId === state.myId);
+  const prev = state.lastSeatRequest;
+  if (prev && !pending) {
+    const target = state.players.find(player => player.id === prev.targetId);
+    if (target && target.seat === prev.selfSeat) {
+      setRoomTip(`已与 ${target.name} 完成座位交换。`);
+    } else {
+      setRoomTip('这次座位交换没有生效。');
+    }
+  }
+  state.lastSeatRequest = (pending && me) ? { targetId: pending.toId, selfSeat: me.seat } : null;
 }
 
 // 大厅角色卡高亮：以服务端快照为准
@@ -1898,6 +2036,13 @@ function updateLobbyControls() {
     startBtn.disabled = true;
     startBtn.textContent = '开始对局';
     hint.textContent = '创建或加入房间后开始';
+    hint.classList.remove('ok');
+    return;
+  }
+  const myRequest = state.seatRequests.find(item => item.fromId === state.myId);
+  if (myRequest) {
+    const target = state.players.find(player => player.id === myRequest.toId);
+    hint.textContent = `已向 ${target ? target.name : '对方'} 申请交换座位，等待确认`;
     hint.classList.remove('ok');
     return;
   }

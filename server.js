@@ -77,6 +77,7 @@ function createPlayer(name, roleId, existing = []) {
     token: randomUUID(),
     name,
     roleId: finalRoleId,
+    seat: 0,
     ready: false,
     dice: [],
     bonusSixes: 0,
@@ -113,6 +114,8 @@ function createRoom(player, mode = GameCore.MODES.ROLE) {
     openedByName: '',
     settlement: [],
     rolled: new Set(),
+    seatRequests: [],
+    seatReqSeq: 0,
     notices: [],
     noticeSeq: 0
   };
@@ -134,10 +137,29 @@ function allPlayersRolled(room) {
   return room.players.length > 0 && room.players.every(player => room.rolled.has(player.id));
 }
 
+// 座位顺序：按座位号从自己开始顺时针排列，保证对局落座顺序与大厅一致
 function orderedPlayers(room, viewerId) {
-  const viewer = room.players.find(player => player.id === viewerId);
-  if (!viewer) return room.players.slice();
-  return [viewer, ...room.players.filter(player => player.id !== viewerId)];
+  const total = room.players.length;
+  const sorted = room.players.slice().sort((a, b) => (a.seat ?? 0) - (b.seat ?? 0));
+  const viewer = sorted.find(player => player.id === viewerId);
+  if (!viewer || !total) return sorted;
+  const viewerSeat = viewer.seat ?? 0;
+  return sorted.slice().sort((a, b) => {
+    const offsetA = ((a.seat ?? 0) - viewerSeat + total) % total;
+    const offsetB = ((b.seat ?? 0) - viewerSeat + total) % total;
+    return offsetA - offsetB;
+  });
+}
+
+// 交换两人的座位：直接交换大厅顺序中的位置，再按新顺序重排座位号
+function swapSeats(room, first, second) {
+  const indexA = room.players.indexOf(first);
+  const indexB = room.players.indexOf(second);
+  if (indexA < 0 || indexB < 0) return false;
+  room.players[indexA] = second;
+  room.players[indexB] = first;
+  room.players.forEach((player, index) => { player.seat = index; });
+  return true;
 }
 
 function snapshotFor(room, viewerId) {
@@ -169,7 +191,8 @@ function snapshotFor(room, viewerId) {
         name: player.name,
         roleId: plain ? null : player.roleId,
         roleName: plain ? '' : roleName(player.roleId),
-        seat: index,
+        // 座位号用大厅里的绝对位置，交换后大厅与对局都按新顺序落座
+        seat: player.seat ?? index,
         ready: player.ready,
         connected: player.connected,
         host: player.id === room.hostId,
@@ -188,6 +211,11 @@ function snapshotFor(room, viewerId) {
     openedBy: room.openedBy || null,
     openedByName: room.openedByName || '',
     settlement: room.settlement,
+    seatRequests: (room.seatRequests || []).map(item => ({
+      id: item.id,
+      fromId: item.fromId,
+      toId: item.toId
+    })),
     notice: room.notices[room.notices.length - 1] || null,
     selfPeek: viewer ? viewer.peek : null,
     selfResult: viewer ? viewer.privateResult : '',
@@ -266,6 +294,8 @@ function deal(room) {
   room.openedByName = '';
   room.settlement = [];
   room.rolled = new Set();
+  // 开局后座位固定，未处理的交换申请一并作废
+  room.seatRequests = [];
   return rotated;
 }
 
@@ -284,6 +314,7 @@ function resetToLobby(room, text) {
   room.openedByName = '';
   room.settlement = [];
   room.rolled = new Set();
+  room.seatRequests = [];
   room.players.forEach(player => {
     player.ready = false;
     player.dice = [];
@@ -564,6 +595,7 @@ async function handleRequest(req, res) {
         if (room.players.some(item => item.name === name)) return send(res, 409, { error: '这个昵称已经有人用了，换一个吧。' });
         // 想选的角色被占用时自动换一个未使用的角色，保证大厅内角色不重复
         const player = createPlayer(name, body.roleId, room.players);
+        player.seat = room.players.length;
         room.players.push(player);
         touch(room);
         pushNotice(room, `${name} 加入了房间`);
@@ -664,6 +696,63 @@ async function handleRequest(req, res) {
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });
       }
 
+      const swapMatch = pathname.match(/^\/api\/rooms\/([0-9]{6})\/seat-swap$/);
+      if (req.method === 'POST' && swapMatch) {
+        const room = rooms.get(swapMatch[1]);
+        if (!room) return send(res, 404, { error: '房间不存在或服务刚重启。' });
+        const body = await readBody(req);
+        const player = findPlayer(room, body.playerId, body.token);
+        if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
+        if (room.status !== 'lobby') return send(res, 409, { error: '对局开始后不能再交换座位。' });
+        const target = room.players.find(item => item.id === body.targetId);
+        if (!target || target.id === player.id) return send(res, 400, { error: '找不到可以交换座位的玩家。' });
+        if (!target.connected) return send(res, 409, { error: `${target.name} 不在线，等他回到房间再申请交换。` });
+        const mine = (room.seatRequests || []).filter(item => item.fromId === player.id);
+        const same = mine.find(item => item.toId === target.id);
+        // 先把本人的旧申请清掉：点同一个人就是取消申请
+        room.seatRequests = room.seatRequests.filter(item => item.fromId !== player.id);
+        if (same) {
+          touch(room);
+          broadcast(room);
+          return send(res, 200, { cancelled: true, snapshot: snapshotFor(room, player.id) });
+        }
+        room.seatRequests.push({ id: (room.seatReqSeq = (room.seatReqSeq || 0) + 1), fromId: player.id, toId: target.id });
+        touch(room);
+        broadcast(room);
+        return send(res, 200, { snapshot: snapshotFor(room, player.id) });
+      }
+
+      const swapReplyMatch = pathname.match(/^\/api\/rooms\/([0-9]{6})\/seat-swap\/respond$/);
+      if (req.method === 'POST' && swapReplyMatch) {
+        const room = rooms.get(swapReplyMatch[1]);
+        if (!room) return send(res, 404, { error: '房间不存在或服务刚重启。' });
+        const body = await readBody(req);
+        const player = findPlayer(room, body.playerId, body.token);
+        if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
+        const request = (room.seatRequests || []).find(item => item.id === Number(body.requestId));
+        if (!request) return send(res, 404, { error: '这个交换申请已经失效了。' });
+        if (request.toId !== player.id) return send(res, 403, { error: '这条交换申请不是发给你的。' });
+        const from = room.players.find(item => item.id === request.fromId);
+        room.seatRequests = room.seatRequests.filter(item => item.id !== request.id
+          && item.fromId !== request.fromId && item.toId !== request.fromId
+          && item.fromId !== request.toId && item.toId !== request.toId);
+        if (room.status !== 'lobby') {
+          touch(room);
+          broadcast(room);
+          return send(res, 409, { error: '对局已经开始了，交换申请已失效。' });
+        }
+        if (body.accept && from) {
+          if (swapSeats(room, from, player)) {
+            pushNotice(room, `${player.name} 与 ${from.name} 交换了座位`);
+          }
+        } else if (from) {
+          pushNotice(room, `${player.name} 拒绝了 ${from.name} 的座位交换申请`);
+        }
+        touch(room);
+        broadcast(room);
+        return send(res, 200, { snapshot: snapshotFor(room, player.id) });
+      }
+
       const startMatch = pathname.match(/^\/api\/rooms\/([0-9]{6})\/start$/);
       if (req.method === 'POST' && startMatch) {
         const room = rooms.get(startMatch[1]);
@@ -719,6 +808,8 @@ async function handleRequest(req, res) {
         if (!player) return send(res, 200, { ok: true });
         // 不再直接删座位：断线/误退出后靠「昵称 + 房间码」就能回来，对局不丢
         player.connected = false;
+        room.seatRequests = (room.seatRequests || [])
+          .filter(item => item.fromId !== player.id && item.toId !== player.id);
         const stillHere = room.players.some(item => item.id !== player.id && item.connected);
         if (!stillHere) {
           // 所有人都离开这个房间了，才彻底回收

@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>骰盅大乱斗</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232d1e12'/><circle cx='10' cy='10' r='3.4' fill='%23e3bb62'/><circle cx='22' cy='22' r='3.4' fill='%23e3bb62'/><circle cx='16' cy='16' r='3.4' fill='%23e3bb62'/></svg>">
-  <link rel="stylesheet" href="styles.css?v=20261227">
+  <link rel="stylesheet" href="styles.css?v=20261228">
 </head>
 <body>
   <main class="saloon-room" id="setupScreen">
@@ -136,6 +136,21 @@
         <button class="saloon-btn secondary" id="readyBtn">准备</button>
         <button class="saloon-btn primary" id="startBtn" disabled>开始对局</button>
       </div>
+
+      <!-- 座位交换确认：其他玩家向你发起申请时弹出 -->
+      <section class="seat-swap-modal" id="seatSwapModal" hidden>
+        <div class="seat-swap-card">
+          <div class="seat-swap-head">
+            <b>座位交换申请</b>
+            <button class="seat-swap-close" id="seatSwapClose" aria-label="关闭">×</button>
+          </div>
+          <p class="seat-swap-text" id="seatSwapText">有玩家想和你交换座位，同意后会按新座位顺序落座。</p>
+          <div class="seat-swap-actions">
+            <button class="seat-swap-btn ghost" id="seatSwapReject" type="button">拒绝</button>
+            <button class="seat-swap-btn primary" id="seatSwapAccept" type="button">同意交换</button>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -421,6 +436,6 @@
   </main>
 
   <script src="game-core.js?v=20261227"></script>
-  <script src="app.js?v=20261227" defer></script>
+  <script src="app.js?v=20261228" defer></script>
 </body>
 </html>

@@ -667,6 +667,35 @@ body.in-room .room-fields{display:none}
   text-overflow:ellipsis;
 }
 .seat-label.self{color:var(--brass-light);border-color:var(--brass-dark)}
+/* 座位交换：大厅里点其他玩家的座位发起申请 */
+.seat.swappable{cursor:pointer}
+.seat.swappable:hover{
+  border-color:var(--brass-light);
+  box-shadow:0 0 0 4px rgba(227,187,98,.35),0 4px 12px var(--shadow);
+}
+.seat.swap-pending{border-color:#7fb0d6;box-shadow:0 0 0 3px rgba(127,176,214,.4),0 4px 12px var(--shadow)}
+.seat.swap-asking{
+  border-color:var(--brass-light);
+  animation:seatAskPulse 1.4s ease-in-out infinite;
+}
+@keyframes seatAskPulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(227,187,98,.4),0 4px 12px var(--shadow)}
+  50%{box-shadow:0 0 0 9px rgba(227,187,98,.1),0 4px 12px var(--shadow)}
+}
+.seat-swap-tag{
+  position:absolute;
+  bottom:-40px;left:50%;
+  transform:translateX(-50%);
+  padding:1px 6px;
+  border-radius:8px;
+  font-size:9px;
+  line-height:1.5;
+  white-space:nowrap;
+  color:#16232c;
+  background:#7fb0d6;
+  box-shadow:0 2px 6px rgba(0,0,0,.55);
+}
+.seat-swap-tag.ask{color:#2b1c0e;background:var(--brass-light)}
 /* 落座玩家用圆形头像；只裁人物特写，不允许整张卡牌撑破座位 */
 .seat-avatar{
   display:block;width:100%;height:100%;
@@ -755,6 +784,8 @@ body.in-room .room-fields{display:none}
 /* 准备状态用头像描边 + 整行底色表示，省下右侧留给昵称 */
 .status-item.ready .status-avatar{border-color:#6bbd7d;box-shadow:0 0 8px rgba(107,189,125,.55)}
 .status-item.offline .status-avatar{border-color:#c0563f}
+.status-item.swappable{cursor:pointer}
+.status-item.swappable:hover{background:rgba(227,187,98,.14);border-color:rgba(227,187,98,.55)}
 
 /* 底部操作区 */
 .action-bar{
@@ -1254,6 +1285,18 @@ body.in-room .room-fields{display:none}
   color:#2b1c0e;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 8px var(--shadow);
 }
 .skill-btn:disabled,.open-btn:disabled,.step-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
+/* 座位交换确认弹窗（大厅） */
+.seat-swap-modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.6)}
+.seat-swap-modal[hidden]{display:none}
+.seat-swap-card{position:relative;width:min(320px,88vw);padding:16px;display:grid;gap:12px;color:var(--paper);background:rgba(25,16,10,.98);border:2px solid var(--brass);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.8),0 0 18px rgba(227,187,98,.2)}
+.seat-swap-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.seat-swap-head b{font-size:14px;color:var(--brass-light)}
+.seat-swap-close{width:24px;height:24px;border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.seat-swap-text{margin:0;font-size:12px;line-height:1.7}
+.seat-swap-actions{display:flex;gap:10px}
+.seat-swap-btn{flex:1;min-height:38px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer}
+.seat-swap-btn.ghost{border:1px solid var(--brass-dark);background:rgba(0,0,0,.3);color:var(--paper)}
+.seat-swap-btn.primary{border:1px solid var(--brass-light);background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e}
 /* 点击头像查看角色技能：与结算页同风格的说明卡 */
 .role-info{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .role-info[hidden]{display:none}
