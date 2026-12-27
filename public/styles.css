@@ -1082,8 +1082,6 @@ body.in-room .room-fields{display:none}
   perspective:640px;
   perspective-origin:50% 34%;
 }
-/* 魔术师选骰时，盅内骰子才接收点击 */
-.dice-plate:has(.die.pickable){pointer-events:auto}
 /* 落在托盘上的软阴影 */
 .die-shadow{
   position:absolute;
@@ -1649,33 +1647,22 @@ body.in-room .room-fields{display:none}
   height:calc(var(--d) * .17);
 }
 .self-dice-hint{font-size:11.5px;color:var(--muted);letter-spacing:1px}
-/* 骰子只出现在中央骰盅里；魔术师选骰改在盅内点选 */
-.dice-plate .die.pickable{cursor:pointer;pointer-events:auto;z-index:3}
-/* 骰子只有 18px，选骰时额外扩大热区，手机上更容易点中 */
-.dice-plate .die.pickable::after{
-  content:"";position:absolute;left:-9px;top:-9px;width:36px;height:36px;border-radius:50%;
+/* 魔术师选骰：角色卡旁骰子栏里五颗骰子发亮 → 点一颗选中后其余熄灭、选中的常亮 */
+.self-dice.picking .self-die{position:relative;cursor:pointer}
+/* 小骰子只有 20~30px，选骰时扩大热区，手机上更容易点中 */
+.self-dice.picking .self-die::after{
+  content:"";position:absolute;inset:-7px;border-radius:10px;
 }
-.dice-plate .die.pickable:hover{filter:brightness(1.15)}
-
-/* 魔术师选骰：五颗骰子发亮 → 点一颗选中后其余熄灭、选中的常亮 */
-.dice-plate.picking{pointer-events:auto;z-index:9}
-.dice-plate .die.pickable .die-face{
-  animation:die-glow 1.1s ease-in-out infinite;
-}
-.dice-plate .die.picked{filter:none;z-index:5}
-.dice-plate .die.picked .die-face{
-  animation:die-glow-on .9s ease-in-out infinite;
-}
-.dice-plate.has-pick .die.pickable:not(.picked) .die-face{
-  animation:none;opacity:.35;
-}
+.self-dice.picking .self-die.pickable{animation:die-glow 1.1s ease-in-out infinite}
+.self-dice.picking .self-die.picked{animation:die-glow-on .9s ease-in-out infinite;transform:scale(1.06)}
+.self-dice.has-pick .self-die.pickable:not(.picked){opacity:.32;animation:none}
 @keyframes die-glow{
-  0%,100%{box-shadow:0 0 0 1px rgba(255,214,120,.65),0 0 6px 1px rgba(255,186,80,.5)}
-  50%{box-shadow:0 0 0 2px rgba(255,236,170,1),0 0 14px 5px rgba(255,190,70,.95)}
+  0%,100%{filter:drop-shadow(0 0 3px rgba(255,200,90,.85)) drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  50%{filter:drop-shadow(0 0 10px rgba(255,224,150,1)) drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 }
 @keyframes die-glow-on{
-  0%,100%{box-shadow:0 0 0 2px rgba(255,240,190,1),0 0 14px 5px rgba(255,200,90,.95)}
-  50%{box-shadow:0 0 0 3px rgba(255,248,214,1),0 0 22px 9px rgba(255,210,110,1)}
+  0%,100%{filter:drop-shadow(0 0 8px rgba(255,210,110,1)) drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  50%{filter:drop-shadow(0 0 16px rgba(255,240,190,1)) drop-shadow(0 1px 2px rgba(0,0,0,.5))}
 }
 /* ② 状态提示条 */
 .dock .bid-panel{

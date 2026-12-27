@@ -516,16 +516,16 @@ function bindEvents() {
   });
   $('#openResultClose').addEventListener('click', closeOpenResult);
   $('#nextRoundBtn').addEventListener('click', startNextRound);
-  // 魔术师：点击中央骰盅里自己的那一颗骰子，指定要换出的点数
-  $('#dicePlate').addEventListener('click', (e) => {
+  // 魔术师：点角色卡旁边骰子栏里的那一颗骰子，指定要换出的点数
+  $('#selfDice').addEventListener('click', (e) => {
     if (state.activeSkill !== 'MAGICIAN') return;
-    const die = e.target.closest('[data-die-index]');
+    const die = e.target.closest('[data-self-die]');
     if (!die) return;
-    const index = Number(die.dataset.dieIndex);
+    const index = Number(die.dataset.selfDie);
     state.magicianSelfDie = index;
-    renderDicePlate();
+    updateSelfDiceDisplay();
     const face = state.players[0]?.dice?.[index];
-    setStatus(`已选第 ${index + 1} 颗（${face} 点），这颗会常亮；再点一名玩家头像完成换位`);
+    setStatus(`已选第 ${index + 1} 颗（${face} 点），这颗常亮；再点一名玩家头像完成换位`);
   });
   $('#fullscreenBtn').addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', syncFullscreenButton);
@@ -622,7 +622,7 @@ function activateRoleSkill() {
 const TARGET_SKILLS = {
   PEEKER: { label: '窥骰', hint: '窥子发动：点击一名玩家头像窥视其骰子' },
   YAO_JI: { label: '偷骰废骰', hint: '幺鸡发动：点击一名玩家头像废掉其两颗一点骰' },
-  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：骰盅里五颗骰子会发亮，点一颗选中（选中后常亮、其余变暗），再点玩家头像完成交换' }
+  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：骰子栏里五颗骰子会发亮，点一颗选中（选中后常亮、其余变暗），再点玩家头像完成交换' }
 };
 
 // 进入指向技能选人模式：候选头像闪烁，等待点选
@@ -646,9 +646,8 @@ function enterTargetingMode(roleId) {
   skillBtn.textContent = '取消';
   setStatus(TARGET_SKILLS[roleId].hint);
   if (roleId === 'MAGICIAN') {
-    // 魔术师要先点自己的骰子：自动把盅盖完全揭开，否则骰子被盖住无法点选
-    renderDicePlate();
-    if (cupMotion.progress < 0.995) animateCupTo(1);
+    // 选骰改在角色卡旁的骰子栏，这里只刷新一下让它发光
+    updateSelfDiceDisplay();
   }
 }
 
@@ -662,7 +661,7 @@ function exitTargetingMode() {
   const me = state.players[0];
   const roleId = me?.role?.id;
   $('#skillBtn').textContent = skillButtonLabel(roleId);
-  if (wasTargeting && state.phase === 'game') renderDicePlate();
+  if (wasTargeting && state.phase === 'game') updateSelfDiceDisplay();
 }
 
 function skillButtonLabel(roleId) {
@@ -679,7 +678,7 @@ function skillButtonLabel(roleId) {
 function resolveTargetedSkill(roleId, target) {
   if (!target) return;
   if (roleId === 'MAGICIAN' && state.magicianSelfDie === null) {
-    return setStatus('请先在骰盅里点一下要换出的那颗骰子');
+    return setStatus('请先点一下角色卡旁边骰子栏里要换出的那颗骰子');
   }
   const targetIndex = state.players.indexOf(target);
   const selfDie = state.magicianSelfDie;
@@ -946,11 +945,21 @@ function updateSelfDiceDisplay() {
 
   if (hidden || !known || !dice.length) {
     box.dataset.count = '0';
+    box.classList.remove('picking', 'has-pick');
     box.innerHTML = `<span class="self-dice-hint">${hidden ? '已隐藏' : (known ? '无骰子' : '未摇骰')}</span>`;
     return;
   }
   box.dataset.count = String(Math.min(dice.length, 7));
-  box.innerHTML = dice.map(value => `<span class="self-die">${miniDieHtml(value)}</span>`).join('');
+  const picking = state.activeSkill === 'MAGICIAN';
+  box.innerHTML = dice.map((value, idx) => {
+    const cls = ['self-die'];
+    if (picking) cls.push('pickable');
+    if (picking && state.magicianSelfDie === idx) cls.push('picked');
+    return `<span class="${cls.join(' ')}" data-self-die="${idx}">${miniDieHtml(value)}</span>`;
+  }).join('');
+  // 魔术师选骰：选中一颗后其余熄灭，选中的常亮
+  box.classList.toggle('picking', picking);
+  box.classList.toggle('has-pick', picking && state.magicianSelfDie !== null);
 }
 
 // 摇动骰盅（只做动画，骰子结果由服务端广播）
@@ -1145,9 +1154,7 @@ function renderCup() {
   }
 
   if (parts.plate) {
-    // 魔术师选骰时强制显示骰子，不依赖盅盖进度，保证五颗骰子始终可见可点
-    const picking = state.activeSkill === 'MAGICIAN';
-    const reveal = picking ? 1 : (diceHiddenForViewer() ? 0 : smoothstep(CUP_MOTION.DICE_FADE[0], CUP_MOTION.DICE_FADE[1], p));
+    const reveal = diceHiddenForViewer() ? 0 : smoothstep(CUP_MOTION.DICE_FADE[0], CUP_MOTION.DICE_FADE[1], p);
     parts.plate.style.opacity = reveal.toFixed(3);
     // 骰子整体放大：对骰盘做 2D 等比缩放（不进入 3D 变换链），保证立方体与点数不变形
     const plateScale = (0.96 + reveal * 0.04) * CUP_MOTION.DICE_SCALE;
@@ -2048,10 +2055,7 @@ function renderDicePlate() {
   const dice = canSeeDice && Array.isArray(me?.dice) ? me.dice : [];
   const plate = $('#dicePlate');
   if (!dice.length) {
-    if (plate) {
-      plate.innerHTML = '';
-      plate.classList.remove('picking', 'has-pick');
-    }
+    if (plate) plate.innerHTML = '';
     state.diceLayout = null;
     return;
   }
@@ -2093,8 +2097,7 @@ function renderDicePlate() {
 
     shadows.push(`<i class="die-shadow" style="left:${(w / 2 + pos.x + 1.5).toFixed(1)}px;top:${(h / 2 + pos.y + 5).toFixed(1)}px;--rot:${angle}deg"></i>`);
 
-    const picking = state.activeSkill === 'MAGICIAN';
-    return `<div class="die ${picking ? 'pickable' : ''} ${picking && state.magicianSelfDie === idx ? 'picked' : ''}" data-die-index="${idx}" style="left:${left}px;top:${top}px;--rot:${angle}deg;--i:${idx}">
+    return `<div class="die" data-die-index="${idx}" style="left:${left}px;top:${top}px;--rot:${angle}deg;--i:${idx}">
       ${faceHtml(value, 'top')}
       ${faceHtml(opp, 'bottom')}
       ${faceHtml(front, 'front')}
@@ -2105,12 +2108,6 @@ function renderDicePlate() {
   }).join('');
 
   plate.innerHTML = shadows.join('') + cubes;
-  // 选骰中：整盘接管点击与层级；选中一颗后其余骰子熄灭
-  const picking = state.activeSkill === 'MAGICIAN';
-  plate.classList.toggle('picking', picking);
-  plate.classList.toggle('has-pick', picking && state.magicianSelfDie !== null);
-  // 直接控制显隐，避免盅盖还没揭开时骰子透明而点不到
-  plate.style.opacity = (picking || cupMotion.opened) ? '1' : '0';
 }
 
 // 启动
