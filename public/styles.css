@@ -14,13 +14,13 @@
   --brass-dark:#7a5620;
   --leather:#3d2820;
   --paper:#f3e5c4;
-  --muted:#b09a72;
+  --muted:#c6b190;
   --accent:#d9a83c;
   --glow:rgba(255,186,74,.32);
-  --glass:rgba(20,14,10,.82);
+  --glass:rgba(22,15,10,.9);
   --shadow:rgba(0,0,0,.7);
-  --western:"Rye","Cinzel","Rockwell","Georgia",serif;
-  --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  --western:"Rye","Cinzel","Rockwell","Georgia","Songti SC","STSong",serif;
+  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
 }
 
 *{box-sizing:border-box;margin:0;padding:0}
@@ -31,7 +31,11 @@ body{
   color:var(--paper);
   font-family:var(--sans);
   overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
 }
+
+/* 键盘可见焦点：木牌按钮在深色背景上需要清晰的焦点环 */
+:focus-visible{outline:2px solid var(--brass-light);outline-offset:2px}
 
 /* 西部酒馆背景：大厅实景图 + 暗角蒙层 */
 body:before{
@@ -63,80 +67,86 @@ body:before{
    西部酒馆等待房
    ============================================================ */
 .saloon-room{
-  height:100vh;
-  min-height:0;
-  padding:20px;
+  min-height:100vh;
+  min-height:100dvh;
   display:flex;
   flex-direction:column;
-  gap:16px;
-  max-width:1180px;
+  padding:12px;
+  max-width:900px;
   margin:0 auto;
-  overflow:hidden;
+}
+/* 内容块：屏高富余时上下均分留白，内容超出时自然贴顶可滚 */
+.saloon-main{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  width:100%;
+  margin-block:auto;
 }
 
-/* 顶部标题栏：悬挂木牌 */
+/* 顶部标题：标题 + 房间号，一条黄铜分隔线，不再套整块木牌 */
 .saloon-header{
-  text-align:center;
-  padding:14px 12px;
-  border:3px solid var(--brass);
-  border-radius:8px;
-  background:
-    repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 1px,transparent 1px 6px),
-    linear-gradient(180deg,#6b4a2e 0%,#3d2818 100%);
-  box-shadow:
-    inset 0 2px 0 rgba(255,225,160,.30),
-    inset 0 -8px 14px rgba(0,0,0,.45),
-    0 6px 18px var(--shadow),
-    0 0 0 2px var(--wood-dark);
-  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:0 2px 8px;
+  border-bottom:2px solid rgba(184,134,59,.45);
 }
-
-/* 标题两侧星形装饰 */
-.saloon-header:before,
-.saloon-header:after{
-  content:"★";
-  position:absolute;
-  top:50%;
-  transform:translateY(-50%);
-  color:var(--brass-light);
-  font-size:16px;
-  text-shadow:0 0 8px rgba(227,187,98,.6);
-}
-.saloon-header:before{left:14px}
-.saloon-header:after{right:14px}
-
+.header-title{min-width:0}
 .saloon-header h1{
   font-family:var(--western);
-  font-size:26px;
+  font-size:20px;
   color:var(--brass-light);
-  text-shadow:0 2px 0 #000,0 0 14px rgba(227,187,98,.55);
+  text-shadow:0 2px 0 #000,0 0 14px rgba(227,187,98,.45);
   letter-spacing:4px;
   line-height:1.1;
+  white-space:nowrap;
 }
-
 .saloon-header small{
   display:block;
   font-size:10px;
   color:var(--muted);
-  margin-top:6px;
-  letter-spacing:2px;
+  margin-top:2px;
+  letter-spacing:3px;
 }
 
-/* 房间号输入区 */
+/* 房间号：进房后才出现的小铜牌 */
+.room-chip{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex:none;
+  padding:3px 10px;
+  border:1px solid rgba(227,187,98,.5);
+  border-radius:7px;
+  background:linear-gradient(180deg,rgba(74,50,29,.9),rgba(24,15,9,.95));
+  box-shadow:inset 0 1px 0 rgba(255,225,160,.22),0 3px 8px rgba(0,0,0,.5);
+}
+.room-chip span{
+  font-family:var(--western);
+  font-size:9px;
+  letter-spacing:2px;
+  color:var(--muted);
+}
+body:not(.in-room) .room-chip{display:none}
+
+/* 房间号输入区：不套卡片，直接一行行排；进房后只留分享条 */
 .room-entry{
   display:flex;
   flex-direction:column;
-  gap:12px;
-  padding:16px;
-  background:var(--glass);
-  border:2px solid var(--wood-light);
-  border-radius:12px;
-  box-shadow:inset 0 1px 0 rgba(255,220,150,.12),0 4px 12px var(--shadow);
+  gap:8px;
 }
-
+.room-fields{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;
+  align-items:end;
+  gap:8px;
+}
+.room-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .room-entry label{
   font-family:var(--western);
-  font-size:11px;
+  font-size:10px;
   color:var(--brass-light);
   letter-spacing:2px;
 }
@@ -144,34 +154,37 @@ body:before{
 .room-input-group{display:flex;gap:8px}
 
 .name-input{
-  width:100%;height:42px;padding:0 14px;
+  width:100%;height:40px;padding:0 12px;
   border:2px solid var(--brass-dark);border-radius:6px;
   background:linear-gradient(180deg,#1a110b,#0d0906);
-  color:var(--paper);font-size:16px;
+  color:var(--paper);font-size:15px;
   box-shadow:inset 0 2px 6px rgba(0,0,0,.8);
 }
 .name-input:focus{outline:none;border-color:var(--brass-light);box-shadow:inset 0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(184,134,59,.4)}
 
 .room-input{
-  flex:1;
-  height:48px;
-  padding:0 16px;
+  flex:1;min-width:0;
+  height:40px;
+  padding:0 10px;
   border:2px solid var(--brass-dark);
   border-radius:6px;
   background:linear-gradient(180deg,#1a110b,#0d0906);
   color:var(--brass-light);
-  font-size:24px;
+  font-size:19px;
   font-family:var(--western);
   text-align:center;
-  letter-spacing:8px;
+  letter-spacing:1px;
   text-shadow:0 0 10px rgba(227,187,98,.5);
   box-shadow:inset 0 2px 6px rgba(0,0,0,.8);
 }
+/* 只有真的填了 6 位数字才拉开字距，占位提示保持正常字距 */
+.room-input:not(:placeholder-shown){letter-spacing:5px;font-size:18px}
 .room-input:focus{
   outline:none;
   border-color:var(--brass-light);
   box-shadow:inset 0 2px 6px rgba(0,0,0,.8),0 0 12px rgba(184,134,59,.4);
 }
+.room-input-group .saloon-btn{height:40px;padding:0 16px;flex:none}
 
 /* 西部风格木牌按钮 */
 .saloon-btn{
@@ -220,237 +233,294 @@ body:before{
     0 0 18px var(--glow);
 }
 
-/* 主布局：左侧角色卡牌（2 列） + 中间桌子 */
-.saloon-layout{
+/* ============================================================
+   牌桌 + 席位：左右并排，窄屏也不上下堆叠
+   ============================================================ */
+.saloon-stage{
   display:grid;
-  grid-template-columns:minmax(220px,280px) minmax(0,1fr);
-  gap:14px;
-  flex:1;
-  min-height:0;
-  overflow:hidden;
+  grid-template-columns:minmax(0,1fr) clamp(112px,27vw,150px);
+  gap:10px;
+  align-items:stretch;
 }
-
-/* 左侧角色选择面板 */
-.role-panel{
-  background:var(--glass);
-  border:2px solid var(--brass-dark);
-  border-radius:12px;
-  padding:10px 8px;
+.table-area{
   display:flex;
   flex-direction:column;
-  gap:8px;
-  min-height:0;
-  max-height:100%;
-  overflow-y:auto;
-  box-shadow:inset 0 1px 0 rgba(255,220,150,.12),0 4px 12px var(--shadow);
+  align-items:center;
+  gap:6px;
+  min-width:0;
 }
+/* 桌子下方的状态提示：比塞在桌面中间更易读 */
+.table-caption{
+  font-size:11px;
+  line-height:1.4;
+  color:var(--muted);
+  text-align:center;
+  text-shadow:0 1px 2px #000;
+}
+.table-caption.ok{color:#a8e6a8}
 
-.role-panel-title{
+/* 席位栏：一列等待加入的座位，与牌桌等高 */
+.seat-rail{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-width:0;
+  padding:7px 6px;
+  border:1px solid rgba(184,134,59,.32);
+  border-radius:10px;
+  background:linear-gradient(180deg,rgba(30,19,12,.78),rgba(12,8,5,.86));
+  box-shadow:inset 0 1px 0 rgba(255,220,150,.1);
+}
+.seat-rail-title{
+  flex:none;
+  padding-bottom:4px;
+  border-bottom:1px solid rgba(184,134,59,.28);
   font-family:var(--western);
-  font-size:12px;
+  font-size:10px;
+  letter-spacing:3px;
   color:var(--brass-light);
   text-align:center;
-  padding-bottom:8px;
-  border-bottom:2px solid var(--brass-dark);
-  letter-spacing:2px;
-  text-shadow:0 0 8px rgba(227,187,98,.4);
 }
 
-/* 左侧大厅选角展示完整人物卡 */
-.role-cards{
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+/* ============================================================
+   玩法选择：房主开局前切换 带角色 / 不带角色
+   ============================================================ */
+.mode-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
   gap:10px;
-  align-content:start;
+  padding:8px 10px;
+  border:1px solid rgba(184,134,59,.35);
+  border-radius:10px;
+  background:linear-gradient(180deg,rgba(34,22,13,.82),rgba(14,9,6,.9));
+  box-shadow:inset 0 1px 0 rgba(255,220,150,.1),0 3px 10px rgba(0,0,0,.45);
 }
+.mode-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mode-title{
+  font-family:var(--western);
+  font-size:13px;
+  letter-spacing:2px;
+  color:var(--brass-light);
+  text-shadow:0 1px 2px #000;
+}
+.mode-hint{font-size:11px;line-height:1.35;color:var(--muted)}
+.mode-switch{
+  display:flex;
+  flex:none;
+  gap:4px;
+  padding:3px;
+  border:1px solid rgba(184,134,59,.45);
+  border-radius:999px;
+  background:rgba(0,0,0,.35);
+}
+.mode-opt{
+  min-width:64px;
+  padding:6px 10px;
+  border:0;
+  border-radius:999px;
+  background:transparent;
+  color:var(--muted);
+  font-family:var(--western);
+  font-size:11px;
+  letter-spacing:1px;
+  white-space:nowrap;
+  cursor:pointer;
+  transition:background .16s,color .16s,box-shadow .16s;
+}
+.mode-opt:hover:not(:disabled){color:var(--paper)}
+.mode-opt.active{
+  color:#2b1c0e;
+  background:linear-gradient(180deg,var(--brass-light),var(--brass));
+  box-shadow:0 1px 0 rgba(255,255,255,.35),0 2px 6px rgba(0,0,0,.45);
+}
+.mode-opt:disabled{cursor:default;opacity:.78}
+.mode-opt.active:disabled{opacity:1}
+/* 换角色频率有 4 个选项：窄屏允许换行并收紧按钮，避免撑破大厅 */
+.mode-bar{flex-wrap:wrap}
+#rotateSwitch .mode-opt{min-width:0;padding:6px 9px;font-size:10px}
+
+/* ============================================================
+   角色牌堆：默认只露一摞叠放整齐的牌，点开后逐个展开技能
+   ============================================================ */
+.role-deck{
+  padding-top:8px;
+  border-top:1px solid rgba(184,134,59,.22);
+}
+.deck-bar{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  padding:7px 10px;
+  border:1px solid rgba(184,134,59,.35);
+  border-radius:10px;
+  background:linear-gradient(180deg,rgba(34,22,13,.82),rgba(14,9,6,.9));
+  box-shadow:inset 0 1px 0 rgba(255,220,150,.1),0 3px 10px rgba(0,0,0,.45);
+  color:var(--paper);
+  text-align:left;
+  cursor:pointer;
+  transition:border-color .16s,box-shadow .16s;
+}
+.deck-bar:hover{border-color:var(--brass)}
+.role-deck.open .deck-bar{
+  border-color:var(--brass);
+  box-shadow:inset 0 1px 0 rgba(255,220,150,.14),0 0 16px rgba(227,187,98,.22);
+}
+
+/* 叠牌：三层错位 + 顶牌，形成厚度与透视 */
+.deck-stack{position:relative;flex:none;width:54px;height:56px}
+.deck-layer,.deck-top{
+  position:absolute;
+  left:0;top:2px;
+  width:40px;height:52px;
+  border-radius:5px;
+  border:1px solid rgba(227,187,98,.4);
+  background:
+    repeating-linear-gradient(45deg,rgba(227,187,98,.10) 0 2px,transparent 2px 6px),
+    linear-gradient(160deg,#3a2718,#170e08);
+  box-shadow:0 2px 5px rgba(0,0,0,.55);
+}
+.deck-layer.l3{transform:translate(0,4px) rotate(-9deg);opacity:.45}
+.deck-layer.l2{transform:translate(3px,2px) rotate(-5deg);opacity:.7}
+.deck-layer.l1{transform:translate(6px,0) rotate(-1.5deg);opacity:.92}
+.deck-top{
+  left:9px;top:-2px;
+  transform:rotate(2.5deg);
+  overflow:hidden;
+  background:#2a1c12;
+  box-shadow:0 3px 8px rgba(0,0,0,.6),inset 0 0 0 2px rgba(0,0,0,.45),inset 0 0 0 3px rgba(227,187,98,.35);
+}
+.deck-top-img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 16%}
+.deck-top-back{
+  display:grid;place-items:center;
+  width:100%;height:100%;
+  font-size:15px;
+  opacity:.5;
+  filter:grayscale(.35);
+}
+.deck-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.deck-name{
+  font-family:var(--western);
+  font-size:14px;
+  letter-spacing:2px;
+  color:var(--brass-light);
+  text-shadow:0 1px 2px #000;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.deck-sub{
+  font-size:11px;
+  line-height:1.35;
+  color:var(--muted);
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.deck-caret{
+  flex:none;
+  align-self:center;
+  padding:3px 8px;
+  border:1px solid rgba(184,134,59,.45);
+  border-radius:20px;
+  background:rgba(0,0,0,.3);
+  font-size:10px;
+  letter-spacing:2px;
+  color:var(--brass-light);
+}
+
+/* 展开后的角色清单：一行一个角色，技能全文可读 */
+.deck-panel{
+  margin-top:8px;
+  padding:8px;
+  border:1px solid rgba(184,134,59,.3);
+  border-radius:10px;
+  background:rgba(12,8,5,.85);
+  max-height:min(46dvh,400px);
+  overflow-y:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--brass-dark) transparent;
+}
+.deck-panel::-webkit-scrollbar{width:6px}
+.deck-panel::-webkit-scrollbar-thumb{background:var(--brass-dark);border-radius:3px}
+
+.role-cards{display:grid;grid-template-columns:1fr;gap:6px}
 .role-card{
-  position:relative;
-  aspect-ratio:2/3;
-  min-width:0;
-  padding:0;
+  display:flex;
+  align-items:stretch;
+  gap:8px;
+  width:100%;
+  padding:6px;
   border:0;
   border-radius:8px;
-  background:#25180f;
+  background:linear-gradient(180deg,rgba(58,39,24,.85),rgba(24,15,9,.92));
+  box-shadow:inset 0 0 0 1px rgba(184,134,59,.26);
+  color:var(--paper);
+  text-align:left;
   cursor:pointer;
-  transition:transform .18s,box-shadow .18s,filter .18s;
-  overflow:hidden;
-  box-shadow:0 3px 8px var(--shadow),0 0 0 1px rgba(227,187,98,.4);
+  position:relative;
+  transition:background .16s,box-shadow .16s;
 }
-.role-card:hover{
-  filter:brightness(1.12);
-  transform:translateY(-3px);
-  box-shadow:0 6px 14px var(--shadow),0 0 12px rgba(184,134,59,.35);
-}
+.role-card:hover{background:linear-gradient(180deg,rgba(76,51,30,.95),rgba(30,19,11,.95))}
 .role-card.selected{
-  box-shadow:0 0 0 2px var(--brass-light),0 0 18px var(--glow),0 6px 14px var(--shadow);
-  transform:translateY(-2px);
+  box-shadow:inset 0 0 0 2px var(--brass-light),0 0 14px rgba(227,187,98,.3);
 }
 .role-card.selected:after{
   content:"★";
-  position:absolute;top:5%;right:7%;
-  color:var(--brass-light);font-size:clamp(8px,1vw,14px);
-  text-shadow:0 1px 4px #000;z-index:4;
+  position:absolute;right:7px;top:3px;
+  color:#ffe9a8;font-size:11px;
+  text-shadow:0 1px 4px #000;
 }
-.role-card-human .role-art{
-  position:absolute;inset:0;
+/* 只取卡面上半部分人物特写，避开卡面自带的说明小字 */
+.role-face{
+  flex:none;
+  width:40px;height:50px;
+  border-radius:5px;
+  overflow:hidden;
+  background:#2a1c12;
+  box-shadow:0 2px 5px rgba(0,0,0,.5);
+}
+.role-art{
   width:100%;height:100%;
-  object-fit:cover;object-position:center;
-  display:block;pointer-events:none;
-}
-.role-card-human .role-name{
-  position:absolute;top:5%;left:19%;right:19%;height:9.4%;
-  display:grid;place-items:center;
-  color:#3b2510;font-size:clamp(10px,.95vw,14px);font-weight:900;
-  font-family:var(--western);
-  text-shadow:0 1px 0 rgba(255,235,180,.45);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;
-}
-.role-card-human .role-ability{
-  position:absolute;left:14%;right:14%;bottom:22.5%;height:6%;
-  display:grid;place-items:center;
-  color:#f4dfaa;font-size:clamp(8px,.8vw,12px);font-weight:900;
-  text-shadow:0 1px 3px #160d08;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;
-}
-.role-card-human .role-effect{
-  position:absolute;left:13%;right:13%;bottom:3.5%;height:19%;
-  display:flex;align-items:center;justify-content:center;
-  padding:2px 4px;color:#f7e7c7;
-  font-size:clamp(8px,.7vw,10px);font-weight:650;line-height:1.34;
-  text-align:center;text-shadow:0 1px 3px #160d08;
-  overflow:hidden;z-index:2;
-}
-.role-card-human[data-role="YAO_JI"] .role-name,.role-card-human[data-role="JESTER"] .role-name,.role-card-human[data-role="DRUNKARD"] .role-name{color:#5a2114}
-.role-card-human[data-role="ECHO"] .role-name,.role-card-human[data-role="GAMBLER"] .role-name{color:#16402e}
-.role-card-human[data-role="BLIND"] .role-name,.role-card-human[data-role="PEEKER"] .role-name{color:#172b47}
-
-.role-card.has-art .role-art{
-  width:100%;
-  height:100%;
   object-fit:cover;
+  object-position:center 16%;
   display:block;
   pointer-events:none;
 }
-.role-card-placeholder{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:8px;
-  padding:12px 8px 24px;
-  background:
-    radial-gradient(ellipse at 50% 32%,rgba(227,187,98,.18),transparent 55%),
-    linear-gradient(160deg,#62472b 0%,#342315 62%,#21160e 100%);
-}
-.role-placeholder-icon{
-  font-size:clamp(26px,4vw,42px);
-  line-height:1;
-  color:var(--brass-light);
-  text-shadow:0 3px 5px #000,0 0 14px rgba(227,187,98,.55);
-}
-.role-placeholder-ability{
-  max-width:100%;
-  color:#f2dfb8;
-  font-size:clamp(9px,1.1vw,12px);
-  line-height:1.4;
-  text-align:center;
-  text-shadow:0 1px 3px #000;
-}
-/* 角色名叠加在卡牌顶部木牌区 */
-.role-name{
-  position:absolute;
-  top:4%;left:6%;right:6%;
-  text-align:center;
+.role-body{display:flex;flex-direction:column;gap:2px;min-width:0;padding-right:8px}
+.role-head{display:flex;align-items:baseline;gap:6px;min-width:0}
+.role-card .role-name{
   font-family:var(--western);
-  font-size:12px;
-  font-weight:bold;
+  font-size:13px;
+  font-weight:700;
+  letter-spacing:1px;
   color:var(--brass-light);
-  text-shadow:0 1px 2px #000,0 0 8px rgba(0,0,0,.8);
-  z-index:2;
-  pointer-events:none;
   white-space:nowrap;
-  overflow:hidden;
-  text-overflow:ellipsis;
 }
-
-/* 第 6 张：敬请期待占位 */
-.role-card-coming{
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:6px;
-  border-style:dashed;
-  border-color:var(--wood-light);
-  background:
-    repeating-linear-gradient(45deg,rgba(0,0,0,.12) 0 8px,transparent 8px 16px),
-    linear-gradient(180deg,var(--wood-dark),var(--bg-dark));
-  cursor:default;
-}
-.role-card-coming:hover{transform:none;box-shadow:0 3px 8px var(--shadow)}
-.role-coming-mark{
-  font-family:var(--western);
-  font-size:34px;
-  color:var(--wood-light);
-  text-shadow:0 2px 4px #000;
-}
-.role-coming-text{
+.role-title{
   font-size:9px;
   color:var(--muted);
-  letter-spacing:1px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
+.role-card .role-effect{font-size:11px;line-height:1.45;color:#e2d3b4}
 
-/* 中间区域：赌桌和玩家 */
-.table-area{display:flex;flex-direction:column;gap:14px}
+/* 进房后收起昵称/房间号输入，只留房间号铜牌与分享条 */
+body.in-room .room-fields{display:none}
 
-/* 房间号显示牌：悬挂金属木牌 */
-.room-sign{
-  background:
-    repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 1px,transparent 1px 6px),
-    linear-gradient(180deg,#6b4a2e 0%,#33220f 100%);
-  border:3px solid var(--brass);
-  border-radius:8px;
-  padding:14px;
-  margin-top:10px;
-  text-align:center;
-  box-shadow:
-    inset 0 2px 0 rgba(255,225,160,.3),
-    inset 0 -6px 10px rgba(0,0,0,.5),
-    0 6px 16px var(--shadow);
-  position:relative;
-}
-/* 悬挂链条 */
-.room-sign:before,
-.room-sign:after{
-  content:"";
-  position:absolute;
-  top:-12px;
-  width:2px;height:12px;
-  background:repeating-linear-gradient(0deg,var(--brass-dark) 0 3px,var(--brass-light) 3px 5px);
-  box-shadow:0 0 2px rgba(0,0,0,.6);
-}
-.room-sign:before{left:26%}
-.room-sign:after{right:26%}
-
-.room-label{
-  font-family:var(--western);
-  font-size:10px;
-  color:var(--muted);
-  text-transform:uppercase;
-  letter-spacing:4px;
-}
 .room-number{
   font-family:var(--western);
-  font-size:40px;
+  font-size:18px;
+  line-height:1.1;
   color:var(--brass-light);
-  letter-spacing:8px;
-  text-shadow:0 0 16px rgba(227,187,98,.55),0 2px 4px #000;
-  margin-top:4px;
+  letter-spacing:3px;
+  text-shadow:0 0 12px rgba(227,187,98,.5),0 1px 3px #000;
 }
 
 /* 西部赌桌：木质雕花桌沿 + 绿呢台面 + 黄铜铆钉圈 */
 .poker-table{
-  flex:1;
-  min-height:300px;
+  width:100%;
+  max-width:340px;
+  aspect-ratio:1/1;
   border-radius:50%;
   background:
     radial-gradient(circle at 50% 40%,rgba(255,205,100,.14) 0%,transparent 46%),
@@ -544,11 +614,12 @@ body:before{
   transform:rotate(-6deg);
 }
 
-/* 玩家座位 */
+/* 玩家座位：位置由 app.js 按 5 个对称坑位写入 left/top */
 .player-seats{position:absolute;inset:0}
 .seat{
   position:absolute;
   width:62px;height:62px;
+  transform:translate(-50%,-50%);
   border-radius:50%;
   background:linear-gradient(145deg,var(--wood-mid),var(--wood-dark));
   border:3px solid var(--brass-dark);
@@ -558,12 +629,8 @@ body:before{
   font-size:30px;
   box-shadow:0 4px 10px var(--shadow),inset 0 1px 0 rgba(255,225,160,.2);
   transition:all .3s;
-}
-.seat.empty{
-  background:var(--wood-dark);
-  border-color:var(--wood-light);
-  color:var(--wood-light);
-  font-size:22px;
+  padding:0;
+  cursor:default;
 }
 .seat.occupied{
   border-color:var(--brass);
@@ -576,17 +643,30 @@ body:before{
 .seat.host:after{
   content:"★";
   position:absolute;
-  top:-10px;
+  top:-12px;
   color:var(--brass-light);
   font-size:12px;
   text-shadow:0 0 6px #000;
 }
-.seat:nth-child(1){left:50%;top:-32px;transform:translateX(-50%)}
-.seat:nth-child(2){right:-18px;top:25%}
-.seat:nth-child(3){right:-18px;bottom:25%}
-.seat:nth-child(4){left:50%;bottom:-32px;transform:translateX(-50%)}
-.seat:nth-child(5){left:-18px;bottom:25%}
-.seat:nth-child(6){left:-18px;top:25%}
+/* 座位昵称：让大厅能一眼看出谁坐在哪 */
+.seat-label{
+  position:absolute;
+  top:100%;left:50%;
+  transform:translateX(-50%);
+  margin-top:3px;
+  max-width:92px;
+  padding:1px 7px;
+  border-radius:8px;
+  font-size:10px;
+  line-height:1.4;
+  color:var(--paper);
+  background:rgba(12,8,4,.78);
+  border:1px solid rgba(227,187,98,.28);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.seat-label.self{color:var(--brass-light);border-color:var(--brass-dark)}
 /* 落座玩家用圆形头像；只裁人物特写，不允许整张卡牌撑破座位 */
 .seat-avatar{
   display:block;width:100%;height:100%;
@@ -610,69 +690,96 @@ body:before{
   text-shadow:0 1px 3px #000;
 }
 .status-avatar .avatar-question{
-  font-size:22px;
+  font-size:13px;
   background:radial-gradient(circle at 35% 30%,#77552f,#2b1b10 76%);
 }
 
-.table-center{text-align:center;z-index:1}
-.table-center-text{
-  font-family:var(--western);
-  font-size:14px;
-  color:var(--brass-light);
-  opacity:.75;
-  text-shadow:0 1px 3px #000;
+/* 桌面中央：一枚暗色骰徽，认得出是赌桌又不抢视线 */
+.table-center{
+  display:grid;
+  place-items:center;
+  z-index:1;
+  pointer-events:none;
+}
+.table-emblem{
+  font-size:26px;
+  opacity:.28;
+  filter:grayscale(.25);
+  text-shadow:0 2px 6px rgba(0,0,0,.8);
 }
 
-/* 玩家状态条 */
+/* 玩家槽：一列竖排，空位与真人槽等高等宽 */
 .player-status{
-  display:grid;
-  grid-template-columns:repeat(5,minmax(0,1fr));
-  gap:8px;
-  padding:12px;
-  background:var(--glass);
-  border:1px solid var(--wood-light);
-  border-radius:8px;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  min-height:0;
 }
 .status-item{
-  min-width:0;text-align:center;padding:8px 4px;
-  border-radius:8px;background:rgba(0,0,0,.25);
+  flex:1 1 0;
+  min-height:0;
+  min-width:0;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 5px;
+  border-radius:7px;
+  background:rgba(0,0,0,.28);
+  border:1px solid transparent;
+  overflow:hidden;
 }
-.status-item.active{background:rgba(184,134,59,.2);border:1px solid var(--brass-dark)}
-.status-item.ready{background:rgba(46,122,68,.25);border:1px solid #4a9c5c}
+.status-item.empty{
+  justify-content:center;
+  gap:4px;
+  border:1px dashed rgba(107,74,46,.75);
+  color:var(--wood-light);
+}
+.status-item.empty .status-plus{font-size:13px;line-height:1}
+.status-item.empty .status-hint{font-size:10px;color:var(--muted)}
+.status-item.ready{background:rgba(46,122,68,.22);border-color:rgba(74,156,92,.8)}
+.status-item.offline{opacity:.6}
 .status-avatar{
-  width:42px;height:42px;margin:0 auto 5px;
+  flex:none;
+  width:24px;height:24px;
   border:2px solid var(--brass);border-radius:50%;overflow:hidden;
-  background:var(--wood-dark);box-shadow:0 2px 6px var(--shadow)
+  background:var(--wood-dark);
+  display:grid;place-items:center;
+  box-shadow:0 1px 4px var(--shadow);
 }
-.status-avatar img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}
-.status-name{font-size:11px;color:var(--paper);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status-role{font-size:9px;color:var(--brass-light);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.status-ready{font-size:8px;color:var(--muted);margin-top:3px}
-.status-item.ready .status-ready{color:#8bd99a}
+.status-avatar img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 30%}
+.status-text{display:flex;flex-direction:column;flex:1;min-width:0}
+.status-name{font-size:10px;color:var(--paper);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status-item.self .status-name{color:var(--brass-light)}
+.status-role{font-size:9px;color:var(--brass-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 准备状态用头像描边 + 整行底色表示，省下右侧留给昵称 */
+.status-item.ready .status-avatar{border-color:#6bbd7d;box-shadow:0 0 8px rgba(107,189,125,.55)}
+.status-item.offline .status-avatar{border-color:#c0563f}
 
 /* 底部操作区 */
 .action-bar{
   display:flex;
-  gap:12px;
-  padding:16px;
-  background:var(--glass);
-  border:2px solid var(--brass-dark);
-  border-radius:12px;
+  gap:10px;
+  flex:none;
 }
-.action-bar .saloon-btn{flex:1}
-
-.ready-hint{text-align:center;padding:8px;font-size:11px;color:var(--muted)}
-.ready-hint.ready{color:#7fd18f}
+.action-bar .saloon-btn{flex:1;height:46px}
+.action-bar .saloon-btn.ready{
+  background:linear-gradient(180deg,#3d7a4a,#1f4a2b);
+  border-color:#6bbd7d;color:#eafff0;
+}
 
 /* 房间入口：开新房 / 邀请链接 / 提示 */
-.room-create-btn{width:100%;margin-top:8px;min-height:38px}
+.room-create-btn{height:40px;padding:0 16px;white-space:nowrap}
 .room-share{
-  display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;
-  margin-top:8px;font-size:12px;color:var(--paper);text-align:center;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  font-size:12px;color:var(--paper);
 }
-.room-share b{font-family:var(--western);font-size:20px;color:var(--brass-light);letter-spacing:3px}
-.room-share .saloon-btn{min-height:30px;padding:0 10px;font-size:11px;letter-spacing:0}
-.room-tip{margin:8px 0 0;font-size:11px;line-height:1.5;color:var(--muted);text-align:center}
+.room-share .share-label{font-size:11px;color:var(--muted);letter-spacing:1px;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.room-share .share-actions{display:flex;gap:8px}
+.room-share .saloon-btn{height:32px;min-height:0;padding:0 12px;font-size:11px;letter-spacing:0}
+.room-share .saloon-btn.ghost{background:transparent;border-color:var(--wood-light);color:var(--muted)}
+.room-share .saloon-btn.ghost:hover{color:var(--paper);border-color:var(--brass)}
+.room-tip{margin:0;font-size:11px;line-height:1.5;color:var(--muted);text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.85)}
 
 /* ============================================================
    游戏对局页面（横屏棋盘）
@@ -688,29 +795,38 @@ body:before{
 }
 .game-screen.active{display:block}
 
-/* 竖屏提示 */
-.rotate-hint{
-  display:none;
-  position:absolute;
-  inset:0;
-  z-index:50;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  gap:10px;
-  background:rgba(10,7,5,.96);
-  text-align:center;
-}
-.rotate-icon{font-size:56px;color:var(--brass-light);animation:rot 2s ease-in-out infinite}
-.rotate-title{font-family:var(--western);font-size:22px;color:var(--brass-light);letter-spacing:2px}
-.rotate-sub{font-size:12px;color:var(--muted)}
-@keyframes rot{0%,100%{transform:rotate(-25deg)}50%{transform:rotate(65deg)}}
-
 /* 横屏棋盘容器 */
 .game-board{
   position:absolute;
   inset:0;
   overflow:hidden;
+  --hud-fade:1;
+}
+
+/* 开盖聚焦：暗角 + HUD 淡出，全部跟着 progress 走 */
+.board-vignette{
+  position:absolute;
+  inset:0;
+  z-index:4;
+  pointer-events:none;
+  opacity:0;
+  background:radial-gradient(ellipse 58% 52% at 50% 56%,rgba(0,0,0,0) 38%,rgba(0,0,0,.55) 74%,rgba(0,0,0,.92) 100%);
+}
+.board-tools,.board-sign,.players-top,.player-flank,.player-self,.bid-panel,.board-actions{
+  opacity:var(--hud-fade,1);
+}
+.board-tools,.board-sign,.players-top,.player-flank,.board-actions{
+  transition:opacity .12s linear;
+}
+/* HUD 淡到一半以下就不再接收点击，半开状态不会误触 */
+.game-board.hud-locked .board-tools,
+.game-board.hud-locked .board-sign,
+.game-board.hud-locked .players-top,
+.game-board.hud-locked .player-flank,
+.game-board.hud-locked .player-self,
+.game-board.hud-locked .bid-panel,
+.game-board.hud-locked .board-actions{
+  pointer-events:none;
 }
 
 /* 顶部木牌：局数 / 统计 */
@@ -718,8 +834,9 @@ body:before{
   position:absolute;
   top:6px;left:50%;
   transform:translateX(-50%);
-  min-width:180px;
-  padding:6px 20px;
+  min-width:170px;
+  max-width:calc(100% - 150px);
+  padding:5px 18px;
   text-align:center;
   background:
     repeating-linear-gradient(0deg,rgba(0,0,0,.10) 0 1px,transparent 1px 6px),
@@ -729,22 +846,25 @@ body:before{
   box-shadow:inset 0 1px 0 rgba(255,225,160,.3),0 5px 14px var(--shadow);
   z-index:6;
 }
-.board-round{font-family:var(--western);font-size:15px;color:var(--brass-light);text-shadow:0 0 8px rgba(227,187,98,.5)}
-.board-stat{font-size:10px;color:var(--muted);letter-spacing:1px;margin-top:2px}
+.board-round{font-family:var(--western);font-size:16px;color:var(--brass-light);text-shadow:0 0 8px rgba(227,187,98,.5);white-space:nowrap}
+.board-stat{
+  font-size:11px;line-height:1.25;color:#e6d3ae;letter-spacing:.5px;margin-top:2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 
-/* 技能发动提示：位于骰盅上方，5 秒后渐隐 */
+/* 技能/系统提示：横屏时浮在中央桌面上方（不压住骰盅与头像） */
 .skill-notice{
   position:absolute;
   left:50%;
-  top:clamp(68px,calc(50% - 178px),42%);
+  bottom:calc(46px + env(safe-area-inset-bottom,0px));
   transform:translate(-50%,8px);
   display:flex;align-items:center;justify-content:center;gap:8px;
-  max-width:min(78vw,560px);
-  padding:7px 22px;
+  max-width:min(70vw,520px);
+  padding:6px 20px;
   border-radius:999px;
   color:#ffeab4;
   font-family:var(--western);
-  font-size:clamp(12px,1.25vw,16px);
+  font-size:clamp(12px,1.25vw,15px);
   font-weight:700;letter-spacing:1px;line-height:1.3;text-align:center;
   background:linear-gradient(180deg,rgba(64,41,19,.95),rgba(26,16,8,.96));
   border:1px solid var(--brass-light);
@@ -755,7 +875,7 @@ body:before{
     inset 0 1px 0 rgba(255,235,180,.25);
   text-shadow:0 1px 3px #000,0 0 10px rgba(227,187,98,.35);
   opacity:0;pointer-events:none;z-index:11;
-  transition:opacity .85s ease,transform .85s ease;
+  transition:opacity .5s ease,transform .5s ease;
 }
 .skill-notice.show{opacity:1;transform:translate(-50%,0)}
 .skill-notice[hidden]{display:none}
@@ -795,15 +915,11 @@ body:before{
   font-size:9px;font-weight:700;text-align:center;letter-spacing:0;
   box-shadow:0 2px 6px rgba(0,0,0,.65);z-index:2;
 }
-.tile-score.zero{color:#a2958a;border-color:rgba(227,187,98,.3);background:rgba(12,8,4,.9)}
-/* 复仇者的「仇」标记：挂在头像右上角 */
-.tile-grudge{
-  position:absolute;top:-5px;right:-6px;width:16px;height:16px;line-height:15px;
-  border-radius:50%;border:1px solid #ff8a74;
-  background:radial-gradient(circle at 35% 30%,#c0392b,#5a0d08);
-  color:#ffe9e4;font-size:9px;font-weight:700;text-align:center;
-  box-shadow:0 0 8px rgba(255,90,70,.75);z-index:3;
+.tile-score.neg{
+  border-color:rgba(255,138,116,.7);background:rgba(48,10,7,.95);color:#ff9b8a;
 }
+/* 0 分不显示，避免每个头像下面都挂一个没信息的 0 */
+.tile-score.zero{display:none}
 /* 窥子专属：被窥探玩家信息以文字显示在角色名下方，不再悬浮骰子 */
 .peek-hint{
   font-size:9px;line-height:1.2;color:#f0c987;
@@ -856,31 +972,37 @@ body:before{
 }
 .players-top .player-tile{position:relative;top:auto;left:auto;right:auto;bottom:auto;transform:none;pointer-events:auto}
 /* 顶部木牌与玩家条错开高度 */
-.players-top{top:56px}
+.players-top{top:62px}
 
-/* 左右侧玩家 */
+/* 左右侧玩家：左右对称，避免一边高一边低 */
 .player-flank{position:absolute}
 .player-flank .player-tile{position:relative;top:auto;left:auto;right:auto;bottom:auto;transform:none}
-.player-flank-left{left:8px;top:50%;transform:translateY(-50%);flex-direction:row}
-.player-flank-right{right:8px;top:38%;transform:translateY(-50%);flex-direction:row-reverse;padding:4px 4px 4px 8px}
+.player-flank-left{left:10px;top:50%;transform:translateY(-50%);flex-direction:row}
+.player-flank-right{right:10px;top:50%;transform:translateY(-50%);flex-direction:row-reverse;padding:4px 4px 4px 8px}
 
-/* 中央牌桌：骰盅倒扣在托盘上，两者叠放在同一场景 */
+/* 中央牌桌：骰盅倒扣在托盘上，两者叠放在同一场景；尺寸随视口缩放 */
 .board-center{
   position:absolute;
-  left:50%;top:51%;
+  left:50%;top:52%;
   transform:translate(-50%,-50%);
 }
 .dice-scene{
+  --cup-w:158px;
   position:relative;
-  width:240px;height:190px;
+  width:calc(var(--cup-w) + 82px);
+  height:calc(var(--cup-w) * 1.2025);
+  /* 镜头推进的原点落在托盘中心，缩放天然朝骰子推进 */
+  transform-origin:50% 84%;
 }
+.dice-scene.animating{will-change:transform}
 
 /* 托盘：紧贴盅底，宽度只比盅底略大一圈，5 颗骰子散落在盘内 */
 .dice-tray{
   position:absolute;
-  left:50%;bottom:6px;
+  left:50%;bottom:4%;
   transform:translateX(-50%);
-  width:156px;height:48px;
+  width:calc(var(--cup-w) * .987);
+  height:calc(var(--cup-w) * .304);
   border-radius:50%;
   background:
     radial-gradient(ellipse at 50% 42%,#46321f 0%,#2a1a0e 55%,#140c06 100%);
@@ -904,9 +1026,10 @@ body:before{
 /* 骰盅：SVG 矢量黑金雕花，倒扣盖住托盘 */
 .dice-cup-main{
   position:absolute;
-  left:50%;bottom:3px;
+  left:50%;bottom:2%;
   transform:translateX(-50%);
-  width:158px;height:190px;
+  width:var(--cup-w);
+  height:calc(var(--cup-w) * 1.2025);
   cursor:grab;
   touch-action:none;
   user-select:none;
@@ -914,15 +1037,28 @@ body:before{
   z-index:2;
   filter:drop-shadow(0 12px 10px rgba(0,0,0,.7)) drop-shadow(0 3px 3px rgba(0,0,0,.6));
 }
+/* 骰盅拖拽热区：向外扩 14px 方便手指按住；只在这里禁用滚动 */
+.dice-cup-main:before{
+  content:"";
+  position:absolute;
+  inset:-14px;
+  border-radius:18px;
+  z-index:3;
+}
 .dice-cup-main.dragging{cursor:grabbing}
 .cup-anim{
   width:100%;height:100%;
   transform-origin:50% 88%;
-  transition:transform .42s cubic-bezier(.22,1,.36,1),filter .3s;
-  will-change:transform;
 }
-/* 拖动时关闭过渡，让骰盅实时跟随手指 */
-.cup-anim.dragging{transition:none}
+/* progress 由 requestAnimationFrame 直接写 style，这里不做任何过渡 */
+.cup-anim.animating{will-change:transform,opacity}
+/* 落回盅口的 1~2px 轻震：用 translate 属性，不与 inline transform 打架 */
+.cup-anim.settling{animation:cupSettle .08s ease-out}
+@keyframes cupSettle{
+  0%{translate:0 -2px}
+  60%{translate:0 0.6px}
+  100%{translate:0 0}
+}
 .cup-anim svg{width:100%;height:100%;display:block;pointer-events:none}
 
 /* 摇动动画（点击时） */
@@ -936,27 +1072,18 @@ body:before{
   75%{transform:translateY(-6px) rotate(-3deg)}
   100%{transform:translateY(0) rotate(0)}
 }
-/* 揭起状态：盅身向上移开，露出托盘里的骰子 */
-.cup-anim.lifted{
-  transform:translateY(-76px) rotate(-5deg) scale(.97);
-}
-.cup-anim.lifted #cupGroup{opacity:.92}
-
-/* 托盘中央的 5 颗 3D 骰子：真实六面立方体，物理散落；盖着时隐藏，揭盅才显示 */
+/* 托盘中央的 5 颗 3D 骰子：真实六面立方体，物理散落；透明度由 progress 驱动 */
 .dice-plate{
   position:absolute;
   inset:0;
   z-index:1;
   opacity:0;
-  transition:opacity .12s ease;
   pointer-events:none;
   perspective:640px;
   perspective-origin:50% 34%;
 }
-.dice-scene.revealed .dice-plate{
-  opacity:1;
-  transition:opacity .2s ease .12s;
-}
+/* 魔术师选骰时，盅内骰子才接收点击 */
+.dice-plate:has(.die.pickable){pointer-events:auto}
 /* 落在托盘上的软阴影 */
 .die-shadow{
   position:absolute;
@@ -986,6 +1113,7 @@ body:before{
   width:18px;height:18px;
   z-index:1;
   transform-style:preserve-3d;
+  /* 骰子本体保持立方体原始几何，放大统一交给骰盘做 2D 等比缩放 */
   transform:translate(-50%,-50%) translateZ(1px) rotateX(-48deg) rotateY(var(--rot,0deg));
   will-change:transform;
 }
@@ -1034,12 +1162,6 @@ body:before{
   left:10px;bottom:10px;
   display:flex;align-items:flex-end;gap:8px;z-index:6;
 }
-.self-card-art[hidden],.self-avatar img[hidden]{display:none}
-.self-avatar:has(img[hidden])::after{
-  content:attr(data-role-icon);
-  display:grid;place-items:center;width:100%;height:100%;font-size:24px;
-  background:radial-gradient(circle at 35% 30%,#77552f,#2b1b10 76%);
-}
 .self-meta{
   display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;
   background:var(--glass);border:2px solid var(--brass-dark);border-radius:12px;
@@ -1054,8 +1176,6 @@ body:before{
 .self-info{display:flex;flex-direction:column;gap:1px}
 .self-name{font-size:12px;font-weight:bold;color:var(--paper)}
 .self-role{font-size:9px;color:var(--brass-light)}
-.self-dice{display:flex;align-items:center;flex-wrap:wrap;gap:2px;max-width:136px;font-size:11px;color:var(--paper)}
-.self-dice-count{font-size:9px;color:var(--brass-light);margin-right:1px}
 
 /* 底部中间：喊数面板 */
 .bid-panel{
@@ -1106,72 +1226,37 @@ body:before{
 /* 去掉喊数步进条后，状态提示单独居中显示 */
 .bid-panel .bid-status:only-child{min-width:0;font-size:11px;padding-left:0;border-left:0}
 
-/* 右下操作：技能 / 斋 / 开（竖排，斋在开上方） */
+/* 右下操作：技能 / 开 / 多开 横向一排，主按钮「开」居中突出 */
 .board-actions{
   position:absolute;
-  right:14px;bottom:12px;
+  right:12px;
+  bottom:calc(12px + env(safe-area-inset-bottom,0px));
   display:flex;
-  flex-direction:column;
+  flex-direction:row;
   align-items:center;
-  gap:8px;
+  gap:10px;
   z-index:6;
 }
-.board-actions .turn-end-btn{width:82px;min-height:32px;padding:0 4px}
-.board-actions .next-round-btn{width:82px;min-height:32px;padding:0 4px;font-size:10px}
 .skill-btn{
-  width:44px;height:44px;
+  width:48px;height:48px;
+  flex:none;
   border-radius:50%;
   background:linear-gradient(145deg,var(--wood-mid),var(--wood-dark));
   border:2px solid var(--brass);
   color:var(--brass-light);
   font-family:var(--western);
-  font-size:11px;
+  font-size:12px;
   cursor:pointer;
   box-shadow:0 4px 10px var(--shadow),inset 0 1px 0 rgba(255,225,160,.2);
 }
 .skill-btn.active{border-color:var(--brass-light);box-shadow:0 0 12px var(--glow)}
-.turn-end-btn,.next-round-btn{
-  min-height:34px;padding:0 10px;border:1px solid var(--brass);
-  border-radius:8px;background:linear-gradient(180deg,#6b4a2e,#33220f);
-  color:var(--paper);font-weight:700;cursor:pointer;box-shadow:0 3px 8px var(--shadow);
+.next-round-btn{
+  min-height:38px;padding:0 14px;border:1px solid var(--brass);
+  border-radius:8px;background:linear-gradient(180deg,var(--brass-light),var(--brass));
+  color:#2b1c0e;font-weight:700;font-size:12px;cursor:pointer;box-shadow:0 3px 8px var(--shadow);
 }
-.turn-end-btn{font-size:10px;white-space:nowrap}
-.turn-end-btn:disabled,.skill-btn:disabled,.zhai-btn:disabled,.open-btn:disabled,.step-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
-.next-round-btn{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e}
-/* 开盅数量确认弹层（手机点击式） */
-.open-confirm{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:22;
-  width:min(280px,78vw);padding:16px;display:grid;gap:12px;color:var(--paper);
-  background:rgba(25,16,10,.97);border:2px solid var(--brass);border-radius:12px;
-  box-shadow:0 10px 30px rgba(0,0,0,.8),0 0 18px rgba(227,187,98,.2)
-}
-.open-confirm[hidden]{display:none}
-.open-confirm h2{margin:0;color:var(--brass-light);font-size:16px;text-align:center}
-.open-confirm-bid{margin:0;font-size:11px;color:var(--muted);text-align:center}
-.open-confirm-row{display:grid;gap:8px;justify-items:center;font-size:12px}
-.open-confirm-actions{display:flex;gap:10px}
-.open-confirm-actions button{min-height:38px;border-radius:6px;font-weight:700;border:1px solid var(--brass-dark);font-size:12px}
-#openConfirmCancel{flex:1;background:#2a1c12;color:var(--paper)}
-#openConfirmOk{flex:1.4;background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border-color:var(--brass-light)}
-.open-confirm{max-height:86vh;overflow-y:auto}
-#openClaimList{display:grid;gap:10px}
-.open-claim{display:grid;gap:6px;padding:8px;border:1px solid var(--brass-dark);border-radius:8px;background:rgba(0,0,0,.28)}
-.open-claim-name{font-size:12px;font-weight:700;color:var(--brass-light);text-align:center}
-.open-claim-line{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;font-size:11px;color:var(--paper)}
-.open-claim-line .bid-stepper{justify-content:center}
-.open-claim-line .step-value{font-size:18px}
-.oface-group{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
-.oface-btn{height:30px;min-width:0;padding:0;border-radius:6px;border:1px solid var(--brass-dark);background:linear-gradient(180deg,#4a321d,#24170d);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer}
-.oface-btn.on{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border-color:var(--brass-light);box-shadow:0 0 10px var(--glow)}
-/* 开盅时选择“斋开 / 不斋”，只有开盅结算才需要这个统计 */
-.zhai-group{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.ozhai-btn{height:30px;border-radius:6px;border:1px solid var(--brass-dark);background:linear-gradient(180deg,#4a321d,#24170d);color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
-.ozhai-btn.on{background:linear-gradient(180deg,var(--brass-light),var(--brass));color:#2b1c0e;border-color:var(--brass-light);box-shadow:0 0 10px var(--glow)}
-/* 魔术师：点击自己骰子栏里的骰子，指定换出的那一颗 */
-.self-die{display:inline-flex;cursor:pointer;border-radius:4px;padding:1px;border:1px solid transparent}
-.self-die:hover{border-color:var(--brass-light)}
-.self-die.picked{border-color:#ffe78e;box-shadow:0 0 8px rgba(255,211,77,.85);background:rgba(255,211,77,.18)}
-/* 点击头像查看角色技能：与开盅弹层同风格的说明卡 */
+.skill-btn:disabled,.open-btn:disabled,.step-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
+/* 点击头像查看角色技能：与结算页同风格的说明卡 */
 .role-info{position:absolute;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
 .role-info[hidden]{display:none}
 .role-info-card{position:relative;width:min(300px,80vw);max-height:82vh;overflow-y:auto;padding:16px;display:grid;gap:10px;color:var(--paper);background:rgba(25,16,10,.98);border:2px solid var(--brass);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.8),0 0 18px rgba(227,187,98,.2)}
@@ -1200,37 +1285,16 @@ body:before{
 @keyframes targetBlink{0%,100%{box-shadow:0 0 0 2px rgba(255,215,77,.35),0 0 10px rgba(255,211,77,.3)}50%{box-shadow:0 0 0 3px #ffe78e,0 0 24px rgba(255,211,77,.85),0 0 0 6px rgba(255,215,77,.25)}}
 @keyframes avatarGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.35) drop-shadow(0 0 8px #ffd34d)}}
 .player-tile.skill-targeted{animation:targetPulse .32s ease-in-out 3;border-color:#ffe78e;box-shadow:0 0 20px #ffd34d,0 0 0 3px rgba(255,221,102,.42)}
-.player-tile.open-selected{cursor:pointer;border-color:#ffe78e;box-shadow:0 0 0 3px #ffe78e,0 0 22px rgba(255,211,77,.8),0 4px 10px var(--shadow);opacity:1!important}
-.player-tile.open-selected::after{content:"已选";position:absolute;right:-4px;top:-10px;padding:1px 6px;border-radius:9px;font-size:9px;font-weight:700;color:#2b1c0e;background:linear-gradient(180deg,#ffe9a0,#d9a441);box-shadow:0 2px 6px rgba(0,0,0,.55);pointer-events:none}
-.game-board.targeting .player-tile.open-selected{opacity:1}
 @keyframes targetPulse{50%{filter:brightness(1.6);transform:scale(1.08)}}
-.zhai-btn{
-  width:46px;height:46px;
-  border-radius:50%;
-  background:linear-gradient(145deg,#5a4a2a,#2d2312);
-  border:2px solid var(--brass-dark);
-  color:var(--muted);
-  font-family:var(--western);
-  font-size:16px;
-  cursor:pointer;
-  box-shadow:0 4px 10px var(--shadow);
-  transition:all .18s;
-}
-.zhai-btn.on{
-  color:#2b1a08;
-  background:linear-gradient(145deg,var(--brass-light),var(--brass));
-  border-color:var(--brass-light);
-  box-shadow:0 0 16px var(--glow),0 4px 10px var(--shadow);
-  text-shadow:0 1px 0 rgba(255,255,255,.3);
-}
 .open-btn{
-  width:84px;height:84px;
+  width:76px;height:76px;
+  flex:none;
   border-radius:50%;
   background:radial-gradient(circle at 38% 32%,#e34234 0%,#a3221a 55%,#6b140f 100%);
   border:4px solid var(--brass);
   color:#fff3e0;
   font-family:var(--western);
-  font-size:30px;
+  font-size:28px;
   font-weight:bold;
   cursor:pointer;
   box-shadow:0 6px 16px var(--shadow),inset 0 2px 6px rgba(255,255,255,.25),0 0 0 2px var(--brass-dark);
@@ -1238,215 +1302,700 @@ body:before{
 }
 .open-btn:active{transform:translateY(2px)}
 .open-btn.active{box-shadow:0 0 18px #ffd34d,0 6px 16px var(--shadow),inset 0 2px 6px rgba(255,255,255,.25),0 0 0 2px var(--brass-dark)}
-.board-actions .multi-open-btn{
-  width:82px;min-height:28px;padding:0 4px;border-radius:8px;
-  border:1px solid var(--brass);font-size:10px;font-weight:700;letter-spacing:1px;cursor:pointer;
-  background:linear-gradient(180deg,#7a5228,#3a2410);
-  color:var(--brass-light);
-  box-shadow:0 3px 8px var(--shadow);
-}
-.multi-open-btn:active{transform:translateY(1px)}
-.multi-open-btn.active{border-color:#ffe78e;color:#fff3d0;box-shadow:0 0 12px var(--glow),0 3px 8px var(--shadow)}
-.multi-open-btn:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.55)}
 
-/* 退出按钮（棋盘左上） */
-.exit-btn{
+/* 棋盘工具（左上角）：全屏 / 退出，弱化为辅助控件 */
+.board-tools{
   position:absolute;
-  left:10px;top:10px;
-  width:34px;height:34px;
-  border:2px solid var(--brass-dark);
-  border-radius:50%;
-  background:var(--wood-dark);
-  color:var(--muted);
-  font-size:16px;
-  cursor:pointer;
+  left:8px;top:8px;
+  display:flex;
+  align-items:center;
+  gap:6px;
   z-index:7;
 }
-.exit-btn:hover{color:var(--paper);border-color:var(--brass)}
-
-/* 全屏按钮（棋盘左上、退出按钮旁）：最大化画面，避开浏览器页脚 */
-.fullscreen-btn{
-  position:absolute;
-  left:52px;top:10px;
-  width:40px;height:34px;
+.tool-btn{
+  height:28px;
+  padding:0 9px;
   border:2px solid var(--brass-dark);
   border-radius:8px;
-  background:var(--wood-dark);
-  color:var(--brass-light);
-  font-size:11px;font-weight:700;
+  background:rgba(20,14,9,.82);
+  color:var(--muted);
+  font-size:11px;
+  font-weight:700;
+  line-height:1;
   cursor:pointer;
-  z-index:7;
 }
-.fullscreen-btn:hover{color:var(--paper);border-color:var(--brass)}
-
-/* 横屏时给底部操作区让出 Home 指示条等安全区 */
-@media(orientation:landscape){
-  .player-self,.bid-panel,.board-actions{margin-bottom:env(safe-area-inset-bottom,0px)}
-}
-
-/* 竖屏：对局页改为纵向棋盘，不再强制旋转手机 */
-@media(orientation:portrait){
-  .game-screen{overflow:hidden}
-  .rotate-hint{display:none !important}
-  .game-board{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    grid-template-areas:
-      "sign sign"
-      "top top"
-      "left right"
-      "center center"
-      "self self"
-      "bid bid"
-      "actions actions";
-    align-content:start;
-    gap:8px;
-    padding:10px 10px 18px;
-    overflow-y:auto;
-    -webkit-overflow-scrolling:touch;
-  }
-  .board-sign{grid-area:sign;position:relative;top:auto;left:auto;transform:none;justify-self:center;min-width:0;padding:5px 18px}
-  .players-top{
-    grid-area:top;position:relative;top:auto;left:auto;transform:none;
-    width:100%;display:grid;grid-template-columns:1fr 1fr;gap:8px;
-  }
-  .players-top .player-tile{width:100%}
-  .player-flank{position:relative;top:auto;right:auto;left:auto;transform:none;display:flex;padding:0}
-  .player-flank-left{grid-area:left}
-  .player-flank-right{grid-area:right;flex-direction:row}
-  .player-flank .player-tile{width:100%;pointer-events:auto}
-  .board-center{grid-area:center;position:relative;left:auto;top:auto;transform:none;justify-self:center;margin:2px 0}
-  .player-self{grid-area:self;position:relative;left:auto;bottom:auto;justify-self:start}
-  .bid-panel{
-    grid-area:bid;position:relative;left:auto;bottom:auto;transform:none;
-    width:100%;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px 8px;
-  }
-  .bid-panel .bid-status{width:100%;min-width:0;border-left:0;border-top:1px solid var(--wood-light);padding:4px 0 0;text-align:center}
-  .board-actions{
-    grid-area:actions;position:relative;right:auto;bottom:auto;
-    flex-direction:row;flex-wrap:wrap;justify-content:center;width:100%;gap:8px;
-  }
-  .exit-btn{left:auto;right:6px;top:6px;width:30px;height:30px}
-  .fullscreen-btn{left:auto;right:44px;top:6px;width:36px;height:30px;font-size:10px}
-  .skill-notice{top:32%;max-width:calc(100vw - 24px);font-size:12px}
-}
-
-/* 手机横屏：压缩高度，避免顶部与底部面板重叠 */
-@media(orientation:landscape) and (max-height:500px){
-  .board-sign{top:4px;padding:4px 14px}
-  .board-round{font-size:13px}
-  .players-top{top:46px}
-  .tile-avatar{width:44px;height:44px}
-  .tile-name{font-size:10px}
-  .dice-scene{width:210px;height:165px}
-  .board-center{top:52%}
-  .player-self{left:8px;bottom:6px}
-  .self-avatar{width:48px;height:48px}
-  .self-meta{padding:4px 8px 4px 4px}
-  .self-dice{max-width:118px}
-  .bid-panel{bottom:6px;padding:5px 8px;gap:6px}
-  .step-btn{width:26px;height:26px;font-size:16px}
-  .step-block{min-width:38px}
-  .step-value{font-size:17px}
-  .bid-status{font-size:9px;min-width:56px}
-  .board-actions{right:8px;bottom:6px;gap:5px}
-  .board-actions .open-btn{width:68px;height:68px;font-size:24px}
-  .board-actions .multi-open-btn{width:72px;min-height:22px;font-size:9px}
-  .board-actions .turn-end-btn,.board-actions .next-round-btn{width:72px;min-height:26px;font-size:9px}
-  .exit-btn{left:6px;top:6px;width:28px;height:28px}
-  .fullscreen-btn{left:42px;top:6px;width:36px;height:28px;font-size:10px}
-  .skill-notice{top:84px;font-size:11px;padding:5px 14px}
+.tool-btn:hover{color:var(--paper);border-color:var(--brass)}
+.tool-btn.close{
+  width:28px;padding:0;
+  font-size:15px;
+  border-radius:50%;
 }
 
 /* ============================================================
-   响应式：手机竖屏优先（纵向堆叠），宽屏恢复并排
+   对局页 v2：全屏牌桌 + 双侧座次 + 底部集中 Dock
+   图层：背景 / 中央舞台(镜头缩放) / 侧栏+顶部 HUD / 底部 Dock
+   ============================================================ */
+.game-screen{
+  width:100%;
+  height:100vh;
+  height:100dvh;
+  overflow:hidden;
+}
+.game-board{
+  display:block;
+  overflow:hidden;
+  --dock-h:296px;
+  --open-p:0;
+}
+
+/* ---------- 顶部轻量 HUD ---------- */
+.hud-top{
+  position:absolute;
+  left:0;right:0;top:0;
+  height:calc(44px + env(safe-area-inset-top,0px));
+  padding-top:env(safe-area-inset-top,0px);
+  display:flex;align-items:center;justify-content:center;
+  z-index:9;
+  pointer-events:none;
+}
+.hud-top .board-sign{
+  position:relative;
+  top:auto;left:auto;transform:none;
+  min-width:116px;height:42px;
+  padding:0 16px;
+  display:flex;align-items:center;justify-content:center;gap:9px;
+  border-radius:10px;
+  border:1px solid rgba(227,187,98,.55);
+  background:
+    repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 5px),
+    linear-gradient(180deg,rgba(52,35,18,.94),rgba(16,10,6,.96));
+  box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,225,160,.18);
+  pointer-events:auto;
+}
+.sign-cap{
+  width:5px;height:5px;border-radius:50%;
+  background:var(--brass-light);
+  box-shadow:0 0 7px var(--glow);
+  flex:none;
+}
+.hud-top .board-round{
+  font-size:20px;line-height:1;
+  white-space:nowrap;
+}
+.hud-top .board-tools{
+  position:absolute;
+  right:10px;
+  top:calc(env(safe-area-inset-top,0px) + 3px);
+  left:auto;
+  display:flex;align-items:center;gap:10px;
+  pointer-events:auto;
+}
+.hud-top .tool-btn{
+  height:38px;min-width:44px;
+  padding:0 12px;
+  border-radius:999px;
+  border:1px solid rgba(227,187,98,.5);
+  background:rgba(18,12,7,.78);
+  color:#f0dcb4;
+  font-size:12px;font-weight:700;line-height:1;
+  cursor:pointer;
+  backdrop-filter:blur(6px);
+}
+.hud-top .tool-btn.close{
+  width:40px;min-width:40px;height:40px;padding:0;
+  border-radius:50%;
+  font-size:19px;
+}
+.hud-top .tool-btn:hover{color:#fff3d6;border-color:var(--brass-light)}
+
+/* ---------- 左右边轨：对手座位胶囊 ---------- */
+.side-rail{
+  position:absolute;
+  top:0;bottom:0;
+  width:clamp(90px,25vw,102px);
+  z-index:8;
+  pointer-events:none;
+  opacity:var(--side-fade,1);
+  transition:opacity .12s linear;
+}
+.side-left{left:8px;transform:translateX(calc((1 - var(--side-fade,1)) * -8px))}
+.side-right{right:8px;transform:translateX(calc((1 - var(--side-fade,1)) * 8px))}
+.board.side-locked .side-rail,.game-board.side-locked .side-rail{pointer-events:none}
+
+.seat-capsule{
+  position:absolute;
+  left:0;
+  width:100%;
+  height:50px;
+  display:flex;align-items:center;gap:7px;
+  padding:0 9px 0 7px;
+  border-radius:999px;
+  border:1px solid rgba(227,187,98,.45);
+  background:linear-gradient(180deg,rgba(48,32,19,.84),rgba(18,12,7,.88));
+  box-shadow:0 4px 12px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,225,160,.12);
+  color:var(--paper);
+  cursor:pointer;
+  pointer-events:auto;
+  backdrop-filter:blur(7px);
+  transition:transform .18s,box-shadow .18s,filter .18s;
+}
+.side-right .seat-capsule{
+  left:auto;right:0;
+  flex-direction:row-reverse;
+  padding:0 7px 0 9px;
+}
+.seat-capsule:hover{filter:brightness(1.15);transform:translateX(1px)}
+.cap-avatar{
+  position:relative;
+  width:36px;height:36px;flex:none;
+  border-radius:50%;
+  border:1px solid var(--brass);
+  background:#1b1209;
+}
+.cap-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.cap-avatar .avatar-question{display:grid;place-items:center;width:100%;height:100%;font-size:15px;color:var(--brass-light)}
+.cap-badge{
+  position:absolute;
+  right:-3px;top:-3px;
+  width:14px;height:14px;
+  border-radius:50%;
+  display:grid;place-items:center;
+  font-style:normal;font-size:9px;line-height:1;
+  color:var(--brass-light);
+  background:#1b1109;
+  border:1px solid rgba(227,187,98,.85);
+}
+.cap-score{
+  position:absolute;
+  left:-4px;bottom:-4px;
+  min-width:15px;height:15px;padding:0 3px;
+  border-radius:999px;
+  display:grid;place-items:center;
+  font-size:9px;font-weight:800;
+  color:#ffb4a4;
+  background:#2a0d09;
+  border:1px solid rgba(255,138,116,.6);
+}
+.cap-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;text-align:left}
+.side-right .cap-info{text-align:right;align-items:flex-end}
+.cap-name{
+  width:100%;
+  font-size:12px;font-weight:700;line-height:1.25;
+  color:#f8ecd4;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.cap-dice{
+  display:flex;align-items:center;gap:3px;
+  font-size:14px;font-weight:800;line-height:1.15;
+  color:var(--brass-light);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.5px;
+}
+.cap-die-icon{
+  width:11px;height:11px;flex:none;
+  border-radius:2.5px;
+  background:
+    radial-gradient(circle at 30% 30%,#2a1a08 0 1.4px,transparent 1.6px),
+    radial-gradient(circle at 70% 70%,#2a1a08 0 1.4px,transparent 1.6px),
+    linear-gradient(155deg,#fffdf5,#e2d6bd);
+  box-shadow:0 0 3px rgba(0,0,0,.5);
+}
+/* 状态：轮次/可选中/已选中，沿用原有类名 */
+.seat-capsule.turn{
+  border-color:rgba(255,214,120,.9);
+  box-shadow:0 0 0 1px rgba(255,214,120,.35),0 6px 16px rgba(0,0,0,.55),0 0 18px rgba(255,190,90,.28);
+}
+.seat-capsule.targetable{
+  border-color:#ffd98a;
+  animation:capsulePulse 1.1s ease-in-out infinite;
+}
+@keyframes capsulePulse{50%{box-shadow:0 0 0 3px rgba(255,210,120,.35),0 0 20px rgba(255,190,90,.5)}}
+.seat-capsule.skill-targeted{
+  border-color:#ffe6a8;
+  background:linear-gradient(180deg,rgba(96,66,26,.9),rgba(40,24,10,.92));
+}
+.seat-capsule .peek-hint{
+  position:absolute;
+  left:6px;bottom:-13px;
+  font-size:9px;color:#ffd98a;
+  background:rgba(12,8,4,.85);
+  border:1px solid rgba(227,187,98,.4);
+  border-radius:6px;
+  padding:0 4px;
+  white-space:nowrap;
+}
+
+/* ---------- 中央舞台：桌面黄铜圆环 + 骰盅 ---------- */
+.board-center{
+  position:absolute;
+  left:50%;
+  bottom:calc(var(--dock-h,296px) + 36px);
+  top:auto;
+  transform:translateX(-50%);
+  z-index:3;
+  --cup-w:clamp(186px,48vw,232px);
+}
+.table-ring{
+  position:absolute;
+  left:50%;
+  bottom:calc(var(--cup-w) * -0.04);
+  transform:translateX(-50%);
+  width:calc(var(--cup-w) * 1.78);
+  height:calc(var(--cup-w) * 0.42);
+  border-radius:50%;
+  border:2px solid rgba(227,187,98,.42);
+  background:radial-gradient(ellipse at 50% 34%,rgba(255,206,124,.16) 0%,rgba(0,0,0,.22) 58%,rgba(0,0,0,0) 74%);
+  box-shadow:0 0 30px rgba(255,190,90,.16),inset 0 0 34px rgba(0,0,0,.55);
+  pointer-events:none;
+  z-index:0;
+}
+.board-center .dice-scene{
+  --cup-w:inherit;
+  position:relative;
+  z-index:1;
+}
+
+/* ---------- 底部 Dock ---------- */
+.dock{
+  position:fixed;
+  left:0;right:0;bottom:0;
+  padding:0 18px calc(env(safe-area-inset-bottom,0px) + 16px);
+  display:flex;flex-direction:column;gap:14px;
+  z-index:10;
+  pointer-events:none;
+  opacity:var(--dock-fade,1);
+  transform:translateY(calc((1 - var(--dock-fade,1)) * 20px));
+  transition:opacity .12s linear;
+}
+.dock > *{pointer-events:auto}
+.game-board.dock-locked .dock > *{pointer-events:none}
+
+/* ① 自己的玩家卡：左侧头像（正下方紧贴身份）+ 名字 + 右侧自己的骰子 */
+.self-card{
+  display:flex;align-items:center;
+  gap:9px;
+  padding:6px 12px 6px 10px;
+  min-height:72px;
+  border-radius:14px;
+  border:1px solid rgba(227,187,98,.42);
+  background:linear-gradient(180deg,rgba(46,31,18,.9),rgba(15,10,6,.94));
+  box-shadow:0 8px 26px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,225,160,.12);
+  backdrop-filter:blur(9px);
+}
+/* 头像 + 身份：头像在上、身份紧贴其下（3px），读起来是一组 */
+.self-badge{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px}
+.self-badge.has-role{cursor:pointer}
+.self-avatar{
+  flex:none;
+  width:40px;height:40px;
+  border-radius:50%;
+  object-fit:cover;
+  border:1px solid rgba(227,187,98,.85);
+  background:radial-gradient(circle at 50% 38%,#2b1c0f,#140d07);
+  box-shadow:0 0 10px rgba(227,187,98,.3),0 0 0 1px rgba(0,0,0,.55);
+  transition:border-color .16s,box-shadow .16s;
+}
+.self-badge.has-role:hover .self-avatar,
+.self-badge.has-role:active .self-avatar{
+  border-color:var(--brass-light);
+  box-shadow:0 0 14px rgba(227,187,98,.55),0 0 0 1px rgba(0,0,0,.55);
+}
+/* 名字：紧跟头像右侧；可省略号，但绝不压缩右侧骰子 */
+.self-card .self-name{
+  flex:0 1 auto;min-width:0;
+  font-size:18px;font-weight:800;line-height:1.15;
+  color:#fdf4e0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.self-card .self-role{
+  flex:none;
+  max-width:100%;
+  font-size:10px;line-height:1.2;
+  color:var(--brass-light);
+  border:1px solid rgba(227,187,98,.5);
+  border-radius:999px;
+  padding:0 6px;
+  background:rgba(120,84,34,.16);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+/* 自己的骰子点数：无边框无底色，整组靠右、垂直居中、单排不折行 */
+.self-dice{
+  flex:none;
+  margin-left:auto;
+  width:140px;height:52px;
+  display:flex;align-items:center;justify-content:center;
+  gap:4px;
+  --d:24px;
+}
+.self-dice[data-count="0"]{--d:24px}
+.self-dice[data-count="4"]{--d:30px}
+.self-dice[data-count="5"]{--d:24px}
+.self-dice[data-count="6"]{--d:20px}
+.self-dice[data-count="7"]{--d:16px}
+.self-die{
+  flex:none;
+  width:var(--d);height:var(--d);
+  display:block;
+  /* 只留一层极弱落地阴影，把骰子压在卡片上，不加任何框或底色 */
+  filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));
+}
+.self-die .mini-die{
+  display:grid;width:100%;height:100%;
+  padding:calc(var(--d) * .13);
+  border-radius:calc(var(--d) * .2);
+}
+.self-die .mini-die i{
+  width:calc(var(--d) * .17);
+  height:calc(var(--d) * .17);
+}
+.self-dice-hint{font-size:11.5px;color:var(--muted);letter-spacing:1px}
+/* 骰子只出现在中央骰盅里；魔术师选骰改在盅内点选 */
+.dice-plate .die.pickable{cursor:pointer}
+/* 骰子只有 18px，选骰时额外扩大热区，手机上更容易点中 */
+.dice-plate .die.pickable::after{
+  content:"";position:absolute;left:-9px;top:-9px;width:36px;height:36px;border-radius:50%;
+}
+.dice-plate .die.pickable:hover{filter:brightness(1.15)}
+.dice-plate .die.picked{filter:drop-shadow(0 0 10px rgba(255,214,120,.9)) brightness(1.12)}
+/* ② 状态提示条 */
+.dock .bid-panel{
+  position:relative;
+  left:auto;bottom:auto;transform:none;
+  width:100%;
+  min-height:32px;
+  display:flex;align-items:center;justify-content:center;
+  padding:4px 12px;
+  border-radius:10px;
+  border:1px solid rgba(227,187,98,.32);
+  background:rgba(20,13,8,.82);
+  backdrop-filter:blur(6px);
+}
+.dock .bid-status{
+  width:100%;
+  border-left:0;padding-left:0;
+  font-size:12px;line-height:1.4;
+  color:#f0dcb4;
+  text-align:center;
+  white-space:normal;
+}
+/* ③ 操作行：技能（定宽）/ 开（绝对居中）/ 多开 */
+.dock .board-actions{
+  position:relative;
+  left:auto;right:auto;bottom:auto;
+  width:100%;
+  height:76px;
+  display:flex;align-items:center;justify-content:space-between;
+  gap:14px;
+  padding:0 8px;
+  transform:none;
+}
+.dock .board-actions .skill-btn{
+  position:relative;
+  width:54px;height:54px;
+  flex:none;
+  border-radius:50%;
+  border:1px solid rgba(227,187,98,.45);
+  background:
+    radial-gradient(circle at 50% 24%,rgba(198,150,224,.14),transparent 64%),
+    linear-gradient(180deg,rgba(58,41,22,.95),rgba(22,15,8,.97));
+  color:#e8d6b4;
+  font-family:var(--sans);
+  font-size:13px;font-weight:800;line-height:1.1;
+  letter-spacing:.5px;
+  cursor:pointer;
+  box-shadow:0 5px 14px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,225,160,.14);
+  display:flex;align-items:center;justify-content:center;
+}
+.dock .board-actions .skill-btn:not(:disabled){
+  box-shadow:0 5px 14px rgba(0,0,0,.5),0 0 14px rgba(186,140,214,.18),inset 0 1px 0 rgba(255,225,160,.14);
+}
+.dock .board-actions .skill-btn.active{
+  border-color:#e6c8f7;
+  box-shadow:0 0 18px rgba(198,150,224,.45),0 5px 14px rgba(0,0,0,.5);
+}
+.dock .board-actions .open-btn{
+  position:absolute;
+  left:50%;top:50%;
+  transform:translate(-50%,-50%);
+  width:72px;height:72px;
+  border-radius:50%;
+  border:3px solid var(--brass);
+  background:radial-gradient(circle at 38% 30%,#f0574a 0%,#c02a20 46%,#7d1712 100%);
+  color:#fff6e8;
+  font-size:26px;font-weight:800;
+  font-family:var(--western);
+  text-shadow:0 2px 6px rgba(0,0,0,.55);
+  box-shadow:
+    0 8px 20px rgba(0,0,0,.58),
+    inset 0 3px 9px rgba(255,255,255,.26),
+    inset 0 -5px 12px rgba(90,10,6,.5),
+    0 0 0 2px var(--brass-dark);
+  cursor:pointer;
+}
+.dock .board-actions .open-btn:active{transform:translate(-50%,-50%) scale(.97)}
+.dock .board-actions .open-btn.active{box-shadow:0 0 22px #ffd34d,0 8px 20px rgba(0,0,0,.58),inset 0 3px 9px rgba(255,255,255,.26),0 0 0 2px var(--brass-dark)}
+.dock .board-actions button:disabled{opacity:.6;filter:saturate(.9);cursor:not-allowed}
+
+/* ---------- 开盅结算页：全场亮骰，只做展示 ---------- */
+.open-result{
+  position:fixed;
+  left:10px;right:10px;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 10px);
+  z-index:26;
+  display:flex;flex-direction:column;
+  max-height:calc(100dvh - 96px - env(safe-area-inset-top,0px));
+  padding:10px 10px 8px;
+  border-radius:16px;
+  border:1px solid rgba(227,187,98,.5);
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(120,84,34,.22),rgba(0,0,0,0) 62%),
+    linear-gradient(180deg,rgba(38,26,15,.985),rgba(11,8,5,.99));
+  box-shadow:0 20px 50px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,225,160,.16);
+  backdrop-filter:blur(10px);
+  color:var(--paper);
+  /* 只做淡入、不做位移：面板位置不依赖动画状态 */
+  animation:openResultFade .18s ease-out;
+  overscroll-behavior:contain;
+}
+.open-result[hidden]{display:none}
+@keyframes openResultFade{from{opacity:0}to{opacity:1}}
+.open-result-head{display:flex;align-items:center;gap:8px;flex:none;padding:2px 2px 8px}
+.open-result-icon{
+  width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+  font-size:12px;color:#2b1c0e;
+  background:linear-gradient(180deg,var(--brass-light),var(--brass));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4);
+}
+.open-result-head h2{margin:0;font-size:16px;letter-spacing:1px;color:#fdf4e0;font-family:var(--western)}
+.open-result-badge{
+  font-size:10px;color:var(--brass-light);
+  border:1px solid rgba(227,187,98,.5);border-radius:999px;
+  padding:1px 7px;background:rgba(120,84,34,.18);
+}
+.open-result-build{font-size:9px;color:rgba(198,177,144,.6);letter-spacing:.5px}
+.open-result-opener{
+  flex:none;
+  margin:-2px 2px 7px;
+  padding:4px 8px;
+  border:1px solid rgba(227,187,98,.32);
+  border-radius:7px;
+  background:rgba(120,84,34,.16);
+  font-size:11px;
+  line-height:1.35;
+  color:var(--brass-light);
+  text-align:center;
+  letter-spacing:.5px;
+}
+.open-result-close{
+  margin-left:auto;width:26px;height:26px;flex:none;
+  border-radius:50%;border:1px solid rgba(227,187,98,.45);
+  background:rgba(0,0,0,.3);color:var(--muted);
+  font-size:15px;line-height:1;cursor:pointer;
+}
+.open-result-close:active{transform:scale(.94)}
+.open-result-cols{
+  display:grid;grid-template-columns:88px minmax(0,1fr) 36px;gap:8px;
+  flex:none;padding:0 6px 6px;
+  font-size:10px;color:var(--muted);letter-spacing:1px;
+  border-bottom:1px solid rgba(227,187,98,.18);
+}
+.open-result-cols span:nth-child(2){text-align:center}
+.open-result-cols span:last-child{text-align:right}
+.open-result-body{
+  flex:1 1 auto;min-height:0;overflow-y:auto;
+  display:flex;flex-direction:column;gap:5px;
+  padding:7px 0;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:var(--brass-dark) transparent;
+}
+.open-row{
+  display:grid;grid-template-columns:88px minmax(0,1fr) 36px;gap:8px;align-items:center;
+  padding:5px 6px;border-radius:10px;
+  border:1px solid rgba(227,187,98,.14);
+  background:rgba(255,235,196,.04);
+}
+/* 自己那一行：金边 + 暖底 + 「我」小牌，一眼能认出 */
+.open-row.self{
+  border-color:rgba(227,187,98,.62);
+  background:linear-gradient(180deg,rgba(120,84,34,.32),rgba(60,40,16,.28));
+  box-shadow:inset 0 1px 0 rgba(255,225,160,.16);
+}
+.open-row-player{display:flex;align-items:center;gap:6px;min-width:0}
+.open-row-avatar{
+  width:26px;height:26px;flex:none;border-radius:50%;overflow:hidden;
+  display:grid;place-items:center;
+  border:1px solid rgba(227,187,98,.7);
+  background:radial-gradient(circle at 50% 36%,#2b1c0f,#140d07);
+}
+.open-row-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.open-row-q{font-size:12px;color:var(--muted)}
+.open-row-name{
+  display:flex;align-items:center;gap:4px;min-width:0;
+  font-size:12px;font-weight:700;color:#fdf4e0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.open-row-name em{
+  flex:none;font-style:normal;font-size:9px;font-weight:800;color:#2b1c0e;
+  background:linear-gradient(180deg,#ffe9a0,#d9a441);
+  border-radius:999px;padding:0 5px;line-height:1.5;
+}
+.open-row-name em.straight{
+  color:#ffe9a0;background:rgba(227,187,98,.16);
+  border:1px solid rgba(227,187,98,.5);line-height:1.35;
+}
+/* 行内骰子：严格正方、整组在自己这一格里水平居中，颗数多时缩小单颗而不是压扁 */
+.open-row-dice{
+  display:flex;align-items:center;justify-content:center;
+  width:100%;min-width:0;
+  --d:24px;
+}
+.open-row-dice[data-count="6"]{--d:21px}
+.open-row-dice[data-count="7"]{--d:19px}
+.open-row-dice[data-count="8"]{--d:17px}
+.open-dice-group{display:flex;align-items:center;justify-content:center;gap:4px;flex:none}
+.open-die{flex:none;width:var(--d);height:var(--d);display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+/* block 级 grid（不是 inline-grid）：避免基线对齐把骰面顶到下一行文字上，点数照旧按 3×3 排 */
+.open-die .mini-die{display:grid;width:100%;height:100%;padding:calc(var(--d) * .13);border-radius:calc(var(--d) * .2)}
+.open-die .mini-die i{width:calc(var(--d) * .17);height:calc(var(--d) * .17)}
+.open-row-count{text-align:right;font-size:11px;font-weight:700;color:var(--brass-light);white-space:nowrap}
+.open-row-empty{font-size:11px;color:var(--muted);white-space:nowrap}
+.open-result-stats{
+  flex:none;padding-top:7px;
+  border-top:1px solid rgba(227,187,98,.2);
+  display:flex;flex-direction:column;gap:6px;
+}
+.open-result-stats-head{
+  display:flex;align-items:baseline;justify-content:space-between;
+  font-size:11px;font-weight:700;color:#fdf4e0;letter-spacing:.5px;
+}
+.open-result-stats-hint{font-size:9px;font-weight:400;color:var(--muted);letter-spacing:0}
+.open-result-faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+/* 每格固定「骰面 / N点 / N颗」三行，行高和字号写死，避免数字和文字挤在一起 */
+.open-face-cell{
+  display:flex;flex-direction:column;align-items:center;
+  gap:3px;padding:6px 1px 5px;border-radius:8px;min-width:0;
+  border:1px solid rgba(227,187,98,.22);
+  background:rgba(255,235,196,.04);
+}
+.open-face-cell .open-die{--d:20px;flex:none}
+.open-face-label{
+  font-size:9px;line-height:11px;letter-spacing:0;
+  color:var(--muted);white-space:nowrap;
+}
+.open-face-num{
+  font-size:10px;line-height:12px;font-weight:700;
+  color:var(--brass-light);white-space:nowrap;
+}
+/* 结算页脚：右下角「下一局」，与上面统计格留出间距，不压内容 */
+.open-result-foot{
+  display:flex;justify-content:flex-end;flex:none;
+  padding-top:8px;
+}
+.open-result-foot .next-round-btn{
+  min-width:96px;height:38px;padding:0 18px;
+  border-radius:999px;border:1px solid rgba(227,187,98,.65);
+  background:linear-gradient(180deg,var(--brass-light),var(--brass));
+  color:#2b1c0e;font-size:14px;font-weight:800;letter-spacing:.5px;
+  cursor:pointer;
+  box-shadow:0 5px 14px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,235,190,.45);
+}
+.open-result-foot .next-round-btn:active{transform:translateY(1px)}
+.open-result-foot .next-round-btn:disabled{opacity:.6;cursor:not-allowed;filter:saturate(.9)}
+
+/* 提示气泡：跟着 Dock 高度走，避免压住底部操作 */
+.skill-notice{
+  bottom:calc(var(--dock-h,296px) + 26px);
+}
+
+/* 横屏较矮时压缩 Dock 与骰盅 */
+@media(max-height:560px){
+  .self-card{min-height:60px;padding:6px 10px}
+  .self-dice{width:126px;height:44px}
+  .self-dice[data-count="4"]{--d:26px}
+  .self-dice[data-count="5"]{--d:21px}
+  .self-dice[data-count="6"]{--d:17px}
+  .self-dice[data-count="7"]{--d:14px}
+  .dock{gap:10px;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 10px)}
+  .dock .board-actions{height:64px}
+  .dock .board-actions .open-btn{width:60px;height:60px;font-size:22px}
+  .dock .board-actions .skill-btn{width:46px;height:46px;font-size:11px}
+  .hud-top .board-tools{top:calc(env(safe-area-inset-top,0px) + 2px)}
+  .hud-top .tool-btn{height:32px}
+  .hud-top .tool-btn.close{width:34px;min-width:34px;height:34px;font-size:16px}
+  .hud-top{height:calc(38px + env(safe-area-inset-top,0px))}
+  .hud-top .board-sign{height:36px;min-width:104px}
+  .hud-top .board-round{font-size:17px}
+  .seat-capsule{height:44px}
+  .cap-avatar{width:32px;height:32px}
+  .board-center{--cup-w:clamp(150px,30vh,200px)}
+}
+
+/* ============================================================
+   响应式：手机竖屏优先，宽屏放大
    ============================================================ */
 html{-webkit-text-size-adjust:100%}
 
 @media(max-width:619px){
-  .saloon-room{height:auto;min-height:100vh;padding:14px;gap:12px;overflow:visible}
-  .saloon-header h1{font-size:22px;letter-spacing:3px}
+  .saloon-room{padding:10px 10px calc(env(safe-area-inset-bottom,0px) + 92px)}
+  .saloon-main{gap:8px}
+  .saloon-header h1{font-size:19px;letter-spacing:3px}
 
-  /* 单列纵向：桌子在上，角色选择在下 */
-  .saloon-layout{
-    display:flex;
-    flex-direction:column;
-    gap:14px;
-  }
-  .table-area{order:1}
-  .role-panel{order:2;width:100%;max-height:none}
-  .player-status{grid-template-columns:repeat(3,minmax(0,1fr));}
-  .status-avatar{width:38px;height:38px}
+  /* 入口区：昵称一行，房间号 + 开新房间一行；label 收进 placeholder */
+  .room-field label{display:none}
+  .room-fields{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .room-field:first-child{grid-column:1/-1}
+  .name-input{height:40px}
+  .room-share .share-actions .saloon-btn{height:30px;font-size:11px}
 
-  /* 圆桌全宽，保持正圆，不再被挤压 */
-  .poker-table{
-    flex:none;
-    width:100%;
-    aspect-ratio:1/1;
-    min-height:0;
-    border-width:12px;
-  }
+  /* 圆桌：跟随席位栏宽度自适应，始终保持正圆 */
+  .poker-table{max-width:none;border-width:12px}
   .poker-table:before{inset:-12px}
-  .seat{width:52px;height:52px;font-size:24px}
-  .seat:nth-child(1){top:-26px}
-  .seat:nth-child(4){bottom:-26px}
-
-  /* 角色卡保持收藏卡的竖版比例，手机上两列滚动浏览 */
-  .role-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .role-card{max-width:none;width:100%;margin:0;aspect-ratio:2/3}
-  .role-card-human .role-name{font-size:clamp(10px,2.5vw,14px)}
-  .role-card-human .role-ability{font-size:clamp(8px,2vw,11px)}
-  .role-card-human .role-effect{font-size:clamp(7px,1.7vw,9px)}
+  .table-decor{display:none}
+  .seat{width:44px;height:44px;font-size:20px;border-width:2px}
+  .seat-label{display:none}
+  .seat.host:after{top:-10px;font-size:9px}
 
   /* 按钮文字不换行 */
   .saloon-btn{white-space:nowrap;padding:0 12px;font-size:13px;letter-spacing:1px}
-  .room-number{font-size:34px}
 
-  /* 对局页骰盅区自适应 */
-  .board-actions{
-    right:7px;bottom:7px;gap:4px;
+  /* 准备 / 开始固定在底部，牌堆长列表也够得着 */
+  .action-bar{
+    position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:40;
+    padding:7px;border:2px solid var(--brass-dark);border-radius:12px;
+    background:rgba(18,12,8,.96);box-shadow:0 -8px 24px rgba(0,0,0,.6);
   }
-  .board-actions .skill-btn{width:38px;height:38px;font-size:10px}
-  .board-actions .zhai-btn{width:40px;height:40px}
-  .board-actions .open-btn{width:66px;height:66px;font-size:24px}
-  .board-actions .multi-open-btn{width:70px;min-height:24px;font-size:9px}
-  .board-actions .turn-end-btn,.board-actions .next-round-btn{width:70px;min-height:28px;font-size:9px}
+  .action-bar .saloon-btn{height:44px}
+  .mode-bar{padding:7px 8px;gap:8px}
+  .mode-opt{min-width:58px;padding:6px 8px}
 }
 
 @media(min-width:620px){
-  .saloon-room{max-width:1180px}
-  .saloon-layout{grid-template-columns:280px minmax(0,1fr)}
-  .role-cards{grid-template-columns:repeat(3,minmax(0,1fr));flex:none;grid-auto-rows:auto}
-  .role-card{aspect-ratio:2/3;height:auto;min-height:0}
-  .role-card-human .role-name{font-size:clamp(8px,1vw,11px)}
-  .role-card-human .role-ability{font-size:clamp(7px,.8vw,9px)}
-  .role-card-human .role-effect{font-size:clamp(6px,.68vw,8px)}
-}
-@media(min-width:900px){
-  .saloon-room{max-width:1180px}
-  .saloon-layout{grid-template-columns:300px minmax(0,1fr)}
-  .role-card-human .role-name{font-size:clamp(9px,1vw,12px)}
-  .role-card-human .role-ability{font-size:clamp(7px,.8vw,10px)}
-  .role-card-human .role-effect{font-size:clamp(6px,.68vw,8px)}
+  .saloon-room{padding:18px}
+  .saloon-main{gap:14px}
+  .saloon-stage{grid-template-columns:minmax(0,1fr) 168px}
+  .poker-table{max-width:400px}
+  .role-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .action-bar{width:100%;max-width:520px;margin:0 auto}
 }
 
-/* 手机大厅：准备 / 开始按钮固定在底部，避免被长页面藏到屏幕外 */
-@media(max-width:619px){
-  .action-bar{
-    position:fixed;left:10px;right:10px;bottom:10px;z-index:40;
-    padding:10px;background:rgba(22,14,9,.96);
-    border-color:var(--brass);box-shadow:0 -8px 24px rgba(0,0,0,.6);
-  }
-  .saloon-room{padding-bottom:96px}
-  .poker-table{aspect-ratio:4/3}
+/* 横屏手机（视口很矮）：只压缩间距，桌面跟着高度收缩 */
+@media(max-height:520px){
+  .saloon-room{padding:8px 10px calc(env(safe-area-inset-bottom,0px) + 84px)}
+  .saloon-main{gap:6px}
+  .saloon-header{padding-bottom:5px}
+  .saloon-header h1{font-size:17px;letter-spacing:2px}
+  .saloon-header small{display:none}
+  .room-share .share-label{display:none}
+  .poker-table{max-width:min(100%,42vh)}
+  .deck-panel{max-height:38vh}
+  .mode-bar{padding:5px 8px}
+  .mode-hint{display:none}
 }
-@media(max-width:900px) and (max-height:500px){
-  .action-bar{
-    position:fixed;left:10px;right:10px;bottom:8px;z-index:40;
-    padding:8px;background:rgba(22,14,9,.96);
-    border-color:var(--brass);box-shadow:0 -8px 24px rgba(0,0,0,.6);
-  }
-  .saloon-room{padding-bottom:80px}
+
+/* 减少动态效果：系统开启后关闭装饰性动画 */
+@media(prefers-reduced-motion:reduce){
+  .cup-anim.shaking,.dice-plate.rattling .die,.player-tile.targetable,
+  .player-tile.targetable .tile-avatar,.skill-notice-star{animation:none !important}
+  .cup-anim,.skill-notice,.role-card,.seat{transition:none !important}
 }
 
 /* 隐藏元素 */

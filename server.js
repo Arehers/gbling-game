@@ -8,7 +8,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const GameCore = require('./public/game-core.js');
 
-const PORT = Number(process.env.PORT || 3000);
+// 8080 是各类端口转发/云平台默认放行的常用端口；3000 作为兼容地址同时监听
+const PORT = Number(process.env.PORT || 8080);
+// 兼容旧地址，设为 0 可关闭
+const LEGACY_PORT = Number(process.env.LEGACY_PORT ?? 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ROOM_TTL = 6 * 60 * 60 * 1000;
 const rooms = new Map();
@@ -92,10 +95,11 @@ function roomCode() {
   return code;
 }
 
-function createRoom(player) {
+function createRoom(player, mode = GameCore.MODES.ROLE) {
   const room = {
     code: roomCode(),
     hostId: player.id,
+    mode: GameCore.isValidMode(mode) ? mode : GameCore.MODES.ROLE,
     createdAt: Date.now(),
     updatedAt: Date.now(),
     status: 'lobby',
@@ -104,6 +108,8 @@ function createRoom(player) {
     turnIndex: 0,
     bid: null,
     opened: false,
+    openedBy: null,
+    openedByName: '',
     settlement: [],
     rolled: new Set(),
     notices: [],
@@ -136,29 +142,32 @@ function orderedPlayers(room, viewerId) {
 function snapshotFor(room, viewerId) {
   const viewer = room.players.find(player => player.id === viewerId);
   const ordered = orderedPlayers(room, viewerId);
+  const plain = room.mode === GameCore.MODES.PLAIN;
   const allRolled = room.status === 'playing'
     && room.players.length > 0
     && room.players.every(player => room.rolled.has(player.id));
   return {
     code: room.code,
     status: room.status,
+    mode: plain ? GameCore.MODES.PLAIN : GameCore.MODES.ROLE,
     hostId: room.hostId,
     selfId: viewerId,
     round: room.round,
+    rotateEvery: plain ? null : Math.max(1, Number(room.rotateEvery) || 5),
     minPlayers: GameCore.MIN_PLAYERS,
     maxPlayers: GameCore.MAX_PLAYERS,
     players: ordered.map((player, index) => {
       const bonus = player.bonusSixes || 0;
       // 未摇骰不下发点数；盲者开盅前连自己也不能收到点数，避免前端或控制台泄露
       const canSeeDice = room.opened || (
-        player.id === viewerId && room.rolled.has(player.id) && player.roleId !== 'BLIND'
+        player.id === viewerId && room.rolled.has(player.id) && (plain || player.roleId !== 'BLIND')
       );
       const dice = canSeeDice ? [...player.dice, ...Array(bonus).fill(6)] : null;
       return {
         id: player.id,
         name: player.name,
-        roleId: player.roleId,
-        roleName: roleName(player.roleId),
+        roleId: plain ? null : player.roleId,
+        roleName: plain ? '' : roleName(player.roleId),
         seat: index,
         ready: player.ready,
         connected: player.connected,
@@ -169,13 +178,14 @@ function snapshotFor(room, viewerId) {
         rolled: room.rolled.has(player.id),
         score: player.score || 0,
         peeked: viewer && viewer.peek && viewer.peek.targetId === player.id ? viewer.peek.face : null,
-        skillUsed: Boolean(player.skillUses[player.roleId]),
-        grudge: Boolean(player.grudge)
+        skillUsed: plain ? false : Boolean(player.skillUses[player.roleId])
       };
     }),
     turnPlayerId: null,
     bid: room.bid,
     opened: room.opened,
+    openedBy: room.openedBy || null,
+    openedByName: room.openedByName || '',
     settlement: room.settlement,
     notice: room.notices[room.notices.length - 1] || null,
     selfPeek: viewer ? viewer.peek : null,
@@ -224,16 +234,23 @@ function ensureUniqueLobbyRoles(room) {
 }
 
 function deal(room) {
-  if (room.round === 0) {
+  const plain = room.mode === GameCore.MODES.PLAIN;
+  const rotateEvery = Math.max(1, Number(room.rotateEvery) || 5);
+  let rotated = false;
+  if (plain) {
+    // 不带角色玩法：不分配任何角色，全员 5 颗骰子
+    room.players.forEach(player => { player.roleId = null; });
+  } else if (room.round === 0) {
     ensureUniqueLobbyRoles(room);
-  } else {
-    // 每一局结束后重新随机分配角色，保证同一局内每个玩家角色不重复
+  } else if (room.round % rotateEvery === 0) {
+    // 每 N 局才重新随机分配角色，中间各局沿用上一局角色
     const roleIds = GameCore.randomUniqueRoles(room.players.length);
     room.players.forEach((player, index) => { player.roleId = roleIds[index]; });
+    rotated = true;
   }
   room.round += 1;
   room.players.forEach(player => {
-    player.dice = GameCore.createDice(GameCore.diceCountFor(player.roleId));
+    player.dice = GameCore.createDice(GameCore.diceCountFor(plain ? null : player.roleId));
     player.bonusSixes = 0;
     player.skillUses = {};
     player.peek = null;
@@ -243,8 +260,11 @@ function deal(room) {
   room.turnIndex = 0;
   room.bid = null;
   room.opened = false;
+  room.openedBy = null;
+  room.openedByName = '';
   room.settlement = [];
   room.rolled = new Set();
+  return rotated;
 }
 
 function findPlayer(room, playerId, token) {
@@ -257,6 +277,8 @@ function resetToLobby(room, text) {
   room.turnIndex = 0;
   room.bid = null;
   room.opened = false;
+  room.openedBy = null;
+  room.openedByName = '';
   room.settlement = [];
   room.rolled = new Set();
   room.players.forEach(player => {
@@ -271,6 +293,9 @@ function resetToLobby(room, text) {
 }
 
 function useSkill(room, player, payload) {
+  if (room.mode === GameCore.MODES.PLAIN || !player.roleId) {
+    return { error: '不带角色玩法不能发动技能。' };
+  }
   const role = GameCore.getRole(player.roleId);
   if (!role) return { error: '角色无效。' };
   if (!allPlayersRolled(room)) return { error: '等所有玩家都摇完骰子后才能发动技能。' };
@@ -301,13 +326,21 @@ function useSkill(room, player, payload) {
       break;
     }
     case 'ORACLE': {
+      // 代价先扣：少一颗骰子后，再统计全场各点数，保证告知结果与实际亮出的骰子一致
+      if (player.dice.length > 1) player.dice.pop();
       const allDice = room.players.flatMap(item => [
         ...item.dice,
         ...Array(item.bonusSixes || 0).fill(6)
       ]);
-      const highest = allDice.length ? Math.max(...allDice) : 0;
-      if (player.dice.length > 1) player.dice.pop();
-      player.privateResult = `最大点数预知：全场最高骰点是 ${highest} 点；你少一颗骰子。`;
+      const tally = GameCore.faceTally(allDice);
+      if (!tally.total) {
+        player.privateResult = '最多点数预知：全场还没有骰子。';
+        break;
+      }
+      const faceText = tally.faces.map(face => `${face} 点`).join('、');
+      player.privateResult = tally.faces.length > 1
+        ? `最多点数预知：全场 ${faceText} 并列出现最多，各 ${tally.max} 颗；你少一颗骰子。`
+        : `最多点数预知：全场 ${faceText} 出现最多，共 ${tally.max} 颗；你少一颗骰子。`;
       break;
     }
     case 'PEEKER': {
@@ -349,7 +382,6 @@ function useSkill(room, player, payload) {
     case 'ALCHEMIST':
     case 'GIANTBABY':
     case 'KILLJOY':
-    case 'AVENGER':
       return { error: '这个角色是被动技能，不需要发动。' };
     default:
       return { error: '这个角色没有主动技能。' };
@@ -376,68 +408,12 @@ function runAction(room, player, payload) {
 
   if (payload.type === 'open') {
     if (!allPlayersRolled(room)) return { error: '等所有玩家都摇完骰子后才能开盅。' };
-    const claims = Array.isArray(payload.claims) ? payload.claims : [];
-    if (!claims.length) return { error: '请先选择要开的玩家。' };
-    const seen = new Set();
-    const cleaned = [];
-    for (const claim of claims) {
-      const target = room.players.find(item => item.id === claim.targetId);
-      if (!target || target.id === player.id) return { error: '开盅目标无效。' };
-      if (seen.has(target.id)) return { error: '同一个玩家不能重复开。' };
-      if (player.peek && player.peek.targetId === target.id) return { error: `窥子限制：本局不能开 ${target.name}。` };
-      const face = Number(claim.face);
-      const count = Number(claim.count);
-      if (!Number.isInteger(face) || face < 1 || face > 6) return { error: '请输入对方喊的点数。' };
-      if (!Number.isInteger(count) || count < 1 || count > 60) return { error: '请输入对方的喊数个数。' };
-      seen.add(target.id);
-      cleaned.push({ targetId: target.id, face, count, zhai: Boolean(claim.zhai) });
-    }
-    const settlement = GameCore.settleOpen(room.players, player.id, cleaned, room.bid);
-    room.settlement = settlement;
+    // 规则调整：点「开」直接亮出全场骰子，不再选择开谁；本阶段只做展示，不结算输赢
     room.opened = true;
-    // 复仇者：上一局被记仇的人这一局若输掉，额外罚 1 杯（标记只存一局）
-    for (const item of settlement) {
-      if (!item.loserId) continue;
-      const loser = room.players.find(p => p.id === item.loserId);
-      if (!loser || !loser.grudge || loser.grudge.round >= room.round) continue;
-      item.extraCups = (item.extraCups || 0) + 1;
-      item.revengeCup = 1;
-      item.penaltyNote = `${item.penaltyNote ? `${item.penaltyNote}；` : ''}复仇者的「仇」标记让 ${loser.name} 多罚 1 杯`;
-      loser.grudge = null;
-    }
-    // 复仇者被开且输掉 → 给开他的人记仇，下一局生效
-    for (const item of settlement) {
-      if (!item.loserId || item.loserId !== item.targetId) continue;
-      const loser = room.players.find(p => p.id === item.loserId);
-      if (!loser || loser.roleId !== 'AVENGER') continue;
-      const opener = room.players.find(p => p.id === item.openerId);
-      if (!opener || opener.id === loser.id) continue;
-      opener.grudge = { fromId: loser.id, fromName: loser.name, round: room.round };
-    }
-    // 过期没用掉的记仇标记清除
-    for (const item of room.players) {
-      if (item.grudge && item.grudge.round < room.round) item.grudge = null;
-    }
-    // 计分：每输一次罚 1 杯，酒鬼与复仇标记各自再额外 1 杯，累计成负数分数
-    for (const item of settlement) {
-      if (!item.loserId) continue;
-      const loser = room.players.find(p => p.id === item.loserId);
-      if (loser) loser.score = (loser.score || 0) - (1 + (item.extraCups || 0));
-    }
-    const summary = settlement.map(item => {
-      const loser = room.players.find(p => p.id === item.loserId);
-      const loserName = loser ? loser.name : '玩家';
-      const tags = [
-        item.zhai ? '斋' : '',
-        item.straight ? `顺子${item.straightPlayers.length ? '·' + item.straightPlayers.join('/') : ''}` : '',
-        item.leopard ? `豹子${item.leopardPlayers.length ? '·' + item.leopardPlayers.join('/') : ''}` : '',
-        item.killjoyCut ? `扫兴-${item.killjoyCut}` : '',
-        item.revengeCup ? '仇+1杯' : '',
-        item.extraCups ? `酒鬼+${item.extraCups}杯` : ''
-      ].filter(Boolean).join('，');
-      return `开${item.name}：${item.count}个${item.face}点${tags ? `（${tags}）` : ''}，全场${item.total}个 → ${loserName}输`;
-    }).join('；');
-    pushNotice(room, `${player.name} 开盅：${summary}`);
+    room.openedBy = player.id;
+    room.openedByName = player.name;
+    room.settlement = [];
+    pushNotice(room, `${player.name} 点开：全场骰子已亮出`);
     return { ok: true };
   }
 
@@ -501,7 +477,7 @@ function addStream(room, player, res) {
   res.on('error', cleanup);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handleRequest(req, res) {
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -518,8 +494,9 @@ const server = http.createServer(async (req, res) => {
         const name = cleanName(body.name);
         if (!name) return send(res, 400, { error: '请先填写玩家昵称。' });
         if (body.roleId && !GameCore.isValidRole(body.roleId)) return send(res, 400, { error: '角色选择无效。' });
+        if (body.mode !== undefined && !GameCore.isValidMode(body.mode)) return send(res, 400, { error: '玩法选择无效。' });
         const player = createPlayer(name, body.roleId);
-        const room = createRoom(player);
+        const room = createRoom(player, body.mode);
         return send(res, 201, {
           code: room.code,
           playerId: player.id,
@@ -604,12 +581,50 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const player = findPlayer(room, body.playerId, body.token);
         if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
+        if (room.mode === GameCore.MODES.PLAIN) return send(res, 409, { error: '当前是不带角色玩法，不能选择角色。' });
         if (!GameCore.isValidRole(body.roleId)) return send(res, 400, { error: '角色选择无效。' });
         if (room.status !== 'lobby') return send(res, 409, { error: '对局中不能更换角色，本局结束后会重新随机分配。' });
         if (room.players.some(item => item.id !== player.id && item.roleId === body.roleId)) {
           return send(res, 409, { error: '这个角色已经被其他玩家选择了，换一个吧。' });
         }
         player.roleId = body.roleId;
+        touch(room);
+        broadcast(room);
+        return send(res, 200, { snapshot: snapshotFor(room, player.id) });
+      }
+
+      const modeMatch = pathname.match(/^\/api\/rooms\/([0-9]{6})\/mode$/);
+      if (req.method === 'POST' && modeMatch) {
+        const room = rooms.get(modeMatch[1]);
+        if (!room) return send(res, 404, { error: '房间不存在或服务刚重启。' });
+        const body = await readBody(req);
+        const player = findPlayer(room, body.playerId, body.token);
+        if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
+        if (room.hostId !== player.id) return send(res, 403, { error: '只有房主可以切换玩法。' });
+        if (room.status !== 'lobby') return send(res, 409, { error: '对局开始后不能切换玩法。' });
+        if (!GameCore.isValidMode(body.mode)) return send(res, 400, { error: '玩法选择无效。' });
+        if (room.mode !== body.mode) {
+          room.mode = body.mode;
+          touch(room);
+          broadcast(room);
+        }
+        return send(res, 200, { snapshot: snapshotFor(room, player.id) });
+      }
+
+      const rotateMatch = pathname.match(/^\/api\/rooms\/([0-9]{6})\/rotate$/);
+      if (req.method === 'POST' && rotateMatch) {
+        const room = rooms.get(rotateMatch[1]);
+        if (!room) return send(res, 404, { error: '房间不存在或服务刚重启。' });
+        const body = await readBody(req);
+        const player = findPlayer(room, body.playerId, body.token);
+        if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
+        if (room.hostId !== player.id) return send(res, 403, { error: '只有房主可以设置换角色频率。' });
+        if (room.status !== 'lobby') return send(res, 409, { error: '对局开始后不能修改换角色频率。' });
+        const every = Number(body.rotateEvery);
+        if (!Number.isInteger(every) || every < 1 || every > 20) {
+          return send(res, 400, { error: '换角色频率无效。' });
+        }
+        room.rotateEvery = every;
         touch(room);
         broadcast(room);
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });
@@ -629,7 +644,8 @@ const server = http.createServer(async (req, res) => {
         room.status = 'playing';
         room.round = 0;
         deal(room);
-        pushNotice(room, `第 1 局开始，从 ${room.players[0].name} 开始喊数`);
+        const startNotice = `第 1 局开始，从 ${room.players[0].name} 开始喊数`;
+        pushNotice(room, startNotice);
         touch(room);
         broadcast(room);
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });
@@ -642,11 +658,19 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const player = findPlayer(room, body.playerId, body.token);
         if (!player) return send(res, 403, { error: '身份已失效，请重新加入房间。' });
-        if (room.hostId !== player.id) return send(res, 403, { error: '只有房主可以开始下一局。' });
+        // 任意已入座玩家都能开下一局（findPlayer 已校验身份）
         if (room.status !== 'playing' || !room.opened) return send(res, 409, { error: '先完成本局开盅结算。' });
-        deal(room);
-        const roster = room.players.map(item => `${item.name}=${roleName(item.roleId)}`).join('、');
-        pushNotice(room, `第 ${room.round} 局开始，角色已重新随机分配：${roster}`);
+        const rotated = deal(room);
+        if (room.mode === GameCore.MODES.PLAIN) {
+          pushNotice(room, `第 ${room.round} 局开始`);
+        } else if (rotated) {
+          const roster = room.players.map(item => `${item.name}=${roleName(item.roleId)}`).join('、');
+          pushNotice(room, `第 ${room.round} 局开始，角色已重新随机分配：${roster}`);
+        } else {
+          const every = Math.max(1, Number(room.rotateEvery) || 5);
+          const nextAt = (Math.floor((room.round - 1) / every) + 1) * every + 1;
+          pushNotice(room, `第 ${room.round} 局开始，角色沿用上一局，第 ${nextAt} 局再换角色`);
+        }
         touch(room);
         broadcast(room);
         return send(res, 200, { snapshot: snapshotFor(room, player.id) });
@@ -705,11 +729,19 @@ const server = http.createServer(async (req, res) => {
       return res.end('Not found');
     }
     const type = mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream';
-    const headers = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    // 本地联调频繁改样式/脚本：静态资源一律不缓存，避免浏览器拿着旧 CSS/JS
+    const headers = {
+      'Content-Type': type,
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      Pragma: 'no-cache',
+      Expires: '0'
+    };
     res.writeHead(200, headers);
     res.end(data);
   });
-});
+}
+
+const server = http.createServer(handleRequest);
 
 // 定期清理长期没人活动的房间
 setInterval(() => {
@@ -727,4 +759,17 @@ setInterval(() => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`骰盅大乱斗已启动：http://localhost:${PORT}`);
+  if (LEGACY_PORT && LEGACY_PORT !== PORT) startLegacyPort(LEGACY_PORT);
 });
+
+// 旧的 3000 端口继续可用，方便书签和局域网里已经打开的地址
+function startLegacyPort(port) {
+  const legacy = http.createServer(handleRequest);
+  legacy.on('error', (error) => {
+    const hint = error.code === 'EADDRINUSE' ? '该端口已被占用，已跳过' : error.message;
+    console.log(`兼容地址 ${port} 未启用：${hint}（不影响 http://localhost:${PORT}）`);
+  });
+  legacy.listen(port, '0.0.0.0', () => {
+    console.log(`兼容地址可用：http://localhost:${port}`);
+  });
+}

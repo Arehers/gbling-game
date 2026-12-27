@@ -8,109 +8,165 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>骰盅大乱斗</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232d1e12'/><circle cx='10' cy='10' r='3.4' fill='%23e3bb62'/><circle cx='22' cy='22' r='3.4' fill='%23e3bb62'/><circle cx='16' cy='16' r='3.4' fill='%23e3bb62'/></svg>">
+  <link rel="stylesheet" href="styles.css?v=20261227">
 </head>
 <body>
   <main class="saloon-room" id="setupScreen">
-    <!-- 顶部标题 -->
-    <header class="saloon-header">
-      <h1>酒馆大厅</h1>
-      <small>骰盅大乱斗</small>
-    </header>
-
-    <!-- 房间号输入 -->
-    <section class="room-entry">
-      <label>玩家昵称</label>
-      <input type="text" class="name-input" id="nameInput" placeholder="输入你的昵称" maxlength="12" autocomplete="nickname">
-      <label>输入房间号</label>
-      <div class="room-input-group">
-        <input type="text" class="room-input" id="roomInput" placeholder="6 位房间号" maxlength="6" inputmode="numeric">
-        <button class="saloon-btn primary" id="joinRoom">进入</button>
-      </div>
-      <button class="saloon-btn secondary room-create-btn" id="createRoom">开新房间</button>
-      <div class="room-share" id="roomShare" hidden>
-        <span>房间号 <b id="shareCode">------</b></span>
-        <button class="saloon-btn secondary" id="copyInvite">复制邀请链接</button>
-      </div>
-      <p class="room-tip" id="roomTip">有房间号就点“进入”，没有就开新房间。</p>
-    </section>
-
-    <!-- 主布局：左侧角色 + 中间桌子 + 右侧状态 -->
-    <section class="saloon-layout">
-      <!-- 左侧角色选择 -->
-      <aside class="role-panel">
-        <div class="role-panel-title">选择角色</div>
-        <div class="role-cards" id="roleCards"></div>
-      </aside>
-
-      <!-- 中间赌桌区域 -->
-      <div class="table-area">
-        <!-- 房间号显示牌 -->
-        <div class="room-sign">
-          <div class="room-label">候客室 · 房间号</div>
-          <div class="room-number" id="roomDisplay">----</div>
+    <div class="saloon-main">
+      <!-- 顶部：标题 + 房间号 -->
+      <header class="saloon-header">
+        <div class="header-title">
+          <h1>酒馆大厅</h1>
+          <small>骰盅大乱斗</small>
         </div>
+        <div class="room-chip">
+          <span>房间号</span>
+          <b class="room-number" id="roomDisplay">------</b>
+        </div>
+      </header>
 
-        <!-- 西部赌桌 -->
-        <div class="poker-table">
-          <!-- 桌面装饰：筹码 / 扑克 / 骰盅 -->
-          <div class="table-decor decor-chips" aria-hidden="true">
-            <span class="chip chip-red"></span>
-            <span class="chip chip-blue"></span>
-            <span class="chip chip-gold"></span>
+      <!-- 昵称 / 房间号：进房后只留分享条 -->
+      <section class="room-entry">
+        <div class="room-fields">
+          <div class="room-field">
+            <label for="nameInput">昵称</label>
+            <input type="text" class="name-input" id="nameInput" placeholder="输入昵称" maxlength="12" autocomplete="nickname" aria-label="玩家昵称">
           </div>
-          <div class="table-decor decor-cards" aria-hidden="true">
-            <span class="card card-a">A</span>
-            <span class="card card-k">K</span>
+          <div class="room-field room-field-code">
+            <label for="roomInput">房间号</label>
+            <div class="room-input-group">
+              <input type="text" class="room-input" id="roomInput" placeholder="6 位房间号" maxlength="6" inputmode="numeric" aria-label="房间号">
+              <button class="saloon-btn primary" id="joinRoom">进入</button>
+            </div>
           </div>
-          <div class="table-decor decor-cup" aria-hidden="true">🎲</div>
-
-          <div class="player-seats" id="playerSeats"></div>
-          <div class="table-center">
-            <div class="table-center-text" id="tableHint">等待玩家加入...</div>
+          <button class="saloon-btn secondary room-create-btn" id="createRoom">开新房间</button>
+        </div>
+        <div class="room-share" id="roomShare" hidden>
+          <span class="share-label">把链接发给朋友，一起进同一桌</span>
+          <div class="share-actions">
+            <button class="saloon-btn secondary" id="copyInvite">复制邀请链接</button>
+            <button class="saloon-btn secondary ghost" id="leaveLobbyBtn">离开房间</button>
           </div>
         </div>
+        <p class="room-tip" id="roomTip">有房间号就点“进入”，没有就开新房间。</p>
+      </section>
 
-        <!-- 玩家准备状态：圆形人物头像 + 昵称 + 准备状态，不展示整张角色卡 -->
-        <div class="player-status" id="playerStatus"></div>
+      <!-- 牌桌与席位并排：左边桌面，右边等待加入的座位 -->
+      <section class="saloon-stage">
+        <div class="table-area">
+          <!-- 西部赌桌 -->
+          <div class="poker-table">
+            <!-- 桌面装饰：筹码 / 扑克 / 骰盅 -->
+            <div class="table-decor decor-chips" aria-hidden="true">
+              <span class="chip chip-red"></span>
+              <span class="chip chip-blue"></span>
+              <span class="chip chip-gold"></span>
+            </div>
+            <div class="table-decor decor-cards" aria-hidden="true">
+              <span class="card card-a">A</span>
+              <span class="card card-k">K</span>
+            </div>
+            <div class="table-decor decor-cup" aria-hidden="true">🎲</div>
 
-        <!-- 操作按钮 -->
-        <div class="action-bar">
-          <button class="saloon-btn secondary" id="readyBtn">准备</button>
-          <button class="saloon-btn primary" id="startBtn" disabled>开始对局</button>
+            <div class="player-seats" id="playerSeats"></div>
+            <div class="table-center" aria-hidden="true"><span class="table-emblem">🎲</span></div>
+          </div>
+          <p class="table-caption" id="tableHint">创建或加入房间后开始</p>
         </div>
+
+        <!-- 等待加入的人员槽 -->
+        <aside class="seat-rail">
+          <div class="seat-rail-title">席位</div>
+          <div class="player-status" id="playerStatus"></div>
+        </aside>
+      </section>
+
+      <!-- 玩法选择：房主可在开局前切换带角色 / 不带角色 -->
+      <section class="mode-bar" id="modeBar" hidden>
+        <div class="mode-info">
+          <b class="mode-title">玩法</b>
+          <small class="mode-hint" id="modeHint">带角色 · 每人一个角色与技能</small>
+        </div>
+        <div class="mode-switch" id="modeSwitch" role="radiogroup" aria-label="玩法选择">
+          <button class="mode-opt" type="button" data-mode="role" role="radio" aria-checked="true">带角色</button>
+          <button class="mode-opt" type="button" data-mode="plain" role="radio" aria-checked="false">不带角色</button>
+        </div>
+      </section>
+
+      <!-- 换角色频率：房主可设定第几局结束后重新随机分配角色 -->
+      <section class="mode-bar" id="rotateBar" hidden>
+        <div class="mode-info">
+          <b class="mode-title">换角色</b>
+          <small class="mode-hint" id="rotateHint">每 5 局重新随机分配角色</small>
+        </div>
+        <div class="mode-switch" id="rotateSwitch" role="radiogroup" aria-label="换角色频率">
+          <button class="mode-opt" type="button" data-rotate="1" role="radio" aria-checked="false">每局</button>
+          <button class="mode-opt" type="button" data-rotate="3" role="radio" aria-checked="false">每3局</button>
+          <button class="mode-opt" type="button" data-rotate="5" role="radio" aria-checked="true">每5局</button>
+          <button class="mode-opt" type="button" data-rotate="10" role="radio" aria-checked="false">每10局</button>
+        </div>
+      </section>
+
+      <!-- 角色牌堆：默认只露一摞牌，点开逐个看技能 -->
+      <section class="role-deck" id="roleDeck">
+        <button class="deck-bar" id="deckToggle" type="button" aria-expanded="false" aria-controls="deckPanel">
+          <span class="deck-stack" aria-hidden="true">
+            <i class="deck-layer l3"></i>
+            <i class="deck-layer l2"></i>
+            <i class="deck-layer l1"></i>
+            <span class="deck-top" id="deckTop">
+              <img class="deck-top-img" id="deckTopImg" alt="" hidden>
+              <span class="deck-top-back" id="deckTopBack">🎲</span>
+            </span>
+          </span>
+          <span class="deck-info">
+            <b class="deck-name" id="deckName">角色牌堆</b>
+            <small class="deck-sub" id="deckSub">点开逐个看技能</small>
+          </span>
+          <span class="deck-caret" id="deckCaret">展开</span>
+        </button>
+        <div class="deck-panel" id="deckPanel" hidden>
+          <div class="role-cards" id="roleCards"></div>
+        </div>
+      </section>
+
+      <!-- 操作按钮 -->
+      <div class="action-bar">
+        <button class="saloon-btn secondary" id="readyBtn">准备</button>
+        <button class="saloon-btn primary" id="startBtn" disabled>开始对局</button>
       </div>
-    </section>
+    </div>
   </main>
 
-  <!-- 游戏对局页面（横屏） -->
+  <!-- 游戏对局页面 -->
   <main class="game-screen" id="gameScreen">
-    <!-- 竖屏提示 -->
-    <div class="rotate-hint">
-      <div class="rotate-icon">↻</div>
-      <div class="rotate-title">请横屏游玩</div>
-      <div class="rotate-sub">旋转手机以获得最佳体验</div>
-    </div>
-
-    <!-- 横屏棋盘 -->
+    <!-- 棋盘 -->
     <div class="game-board" id="gameBoard">
-      <!-- 顶部木牌：局数 / 统计 -->
-      <div class="board-sign">
-        <div class="board-round" id="roundLabel">第 1 局</div>
-        <div class="board-stat" id="boardStat">等待轮次操作</div>
+      <!-- 开盖时压暗四周的聚焦暗角（由 progress 驱动透明度） -->
+      <div class="board-vignette" id="boardVignette"></div>
+
+      <!-- 顶部轻量 HUD：居中局数铭牌 + 右上角辅助按钮 -->
+      <div class="hud-top">
+        <div class="board-sign">
+          <span class="sign-cap" aria-hidden="true"></span>
+          <div class="board-round" id="roundLabel">第 1 局</div>
+          <span class="sign-cap" aria-hidden="true"></span>
+          <div class="board-stat" id="boardStat" hidden></div>
+        </div>
+        <div class="board-tools">
+          <button class="tool-btn" id="fullscreenBtn" title="全屏（隐藏浏览器工具栏）" aria-label="全屏">全屏</button>
+          <button class="tool-btn close" id="exitBtn" title="退出房间" aria-label="退出房间">×</button>
+        </div>
       </div>
 
-      <!-- 顶部两个玩家 -->
-      <div class="players-top" id="playersTop"></div>
+      <!-- 左右边轨：对手座位胶囊（固定槽位，不伸向中间、不随镜头缩放） -->
+      <div class="side-rail side-left" id="sideLeft"></div>
+      <div class="side-rail side-right" id="sideRight"></div>
 
-      <!-- 左侧一个玩家 -->
-      <div class="player-flank player-flank-left" id="playerLeft"></div>
-
-      <!-- 右侧一个玩家 -->
-      <div class="player-flank player-flank-right" id="playerRight"></div>
-
-      <!-- 中央：骰盅倒扣在托盘上，摇完后揭盅露出托盘里的 5 颗骰子 -->
+      <!-- 中央舞台：桌面黄铜圆环 + 骰盅；镜头缩放只作用于这一层 -->
       <div class="board-center">
+        <div class="table-ring" aria-hidden="true"></div>
         <div class="dice-scene" id="diceScene">
           <!-- 托盘（底层）：5 颗骰子装在里面 -->
           <div class="dice-tray">
@@ -289,38 +345,55 @@
         <span class="skill-notice-star" aria-hidden="true">✦</span>
       </div>
 
-      <!-- 左下：自己的人物特写圆头像 + 昵称 + 角色名 -->
-      <div class="player-self">
-        <div class="self-meta">
-          <div class="self-avatar"><img id="selfAvatar" src="cards/opt/sixking-human.jpg" alt=""></div>
-          <div class="self-info">
-            <div class="self-name" id="currentName">我</div>
-            <div class="self-role" id="currentRole">6子王</div>
-            <div class="self-dice" id="selfDice">⚀ ⚁ ⚂ ⚃ ⚄</div>
+      <!-- 底部 Dock：自己的玩家卡 + 状态提示条 + 操作行（固定安全区上方，不随镜头缩放） -->
+      <div class="dock" id="dock">
+        <!-- ① 自己的玩家卡：左侧头像（正下方紧贴身份）+ 名字 + 右侧骰子（无框、单排） -->
+        <div class="self-card">
+          <div class="self-badge">
+            <img class="self-avatar" id="selfAvatar" alt="">
+            <span class="self-role" id="currentRole">6子王</span>
           </div>
+          <span class="self-name" id="currentName">我</span>
+          <div class="self-dice" id="selfDice" data-count="0"></div>
+        </div>
+
+        <!-- ② 状态提示条 -->
+        <div class="bid-panel">
+          <div class="bid-status" id="bidStatus">等所有玩家摇完骰子</div>
+        </div>
+
+        <!-- ③ 操作行：技能位（定宽）/ 开（绝对居中） -->
+        <div class="board-actions">
+          <button class="skill-btn" id="skillBtn" data-mark="技">技能</button>
+          <button class="open-btn" id="openBtn">开</button>
         </div>
       </div>
 
-      <!-- 底部中间：状态提示（喊数在线下进行，这里只显示进度与结算） -->
-      <div class="bid-panel">
-        <div class="bid-status" id="bidStatus">等所有玩家摇完骰子</div>
-      </div>
-
-      <!-- 右下：技能 / 开盅；“结束本轮”供线下喊数后交棒 -->
-      <div class="board-actions">
-        <button class="skill-btn" id="skillBtn">技能</button>
-        <button class="open-btn" id="openBtn">开</button>
-        <button class="multi-open-btn" id="multiOpenBtn">多开</button>
-        <button class="next-round-btn" id="nextRoundBtn" hidden>下一局</button>
-      </div>
-
-      <!-- 开盅：选中头像后输入对方喊的点数与个数，自动结算全场骰子 -->
-      <section class="open-confirm" id="openConfirm" hidden>
-        <h2 id="openConfirmTitle">开盅</h2>
-        <div id="openClaimList"></div>
-        <div class="open-confirm-actions">
-          <button id="openConfirmCancel">取消</button>
-          <button id="openConfirmOk">确认开盅</button>
+      <!-- 开盅结算：全场亮骰（只做展示，暂不计输赢）；服务端广播后所有客户端同时进入 -->
+      <section class="open-result" id="openResult" aria-label="开盅结果" hidden>
+        <div class="open-result-head">
+          <span class="open-result-icon" aria-hidden="true">▦</span>
+          <h2>开骰结果</h2>
+          <span class="open-result-badge" id="openResultCount">0 名玩家</span>
+          <!-- 构建标记：截图里一眼看出是不是最新版 -->
+          <span class="open-result-build">v20261227</span>
+          <button class="open-result-close" id="openResultClose" aria-label="关闭结算">×</button>
+        </div>
+        <div class="open-result-opener" id="openResultOpener" hidden></div>
+        <div class="open-result-cols" aria-hidden="true">
+          <span>玩家</span><span>骰子结果</span><span>数量</span>
+        </div>
+        <div class="open-result-body" id="openResultBody"></div>
+        <div class="open-result-stats">
+          <div class="open-result-stats-head">
+            <span>各点数数量</span>
+            <span class="open-result-stats-hint">1~6 点出现次数统计（顺子不计入）</span>
+          </div>
+          <div class="open-result-faces" id="openResultFaces"></div>
+          <!-- 下一局：放在结算页内右下角，全桌任何人都能点 -->
+          <div class="open-result-foot">
+            <button class="next-round-btn" id="nextRoundBtn">下一局</button>
+          </div>
         </div>
       </section>
 
@@ -344,16 +417,10 @@
 
       <svg class="skill-flight-layer" id="skillFlightLayer" aria-hidden="true"></svg>
       <div class="skill-flight-label" id="skillFlightLabel" hidden></div>
-
-      <!-- 全屏：隐藏手机浏览器地址栏/页脚工具栏 -->
-      <button class="fullscreen-btn" id="fullscreenBtn" title="全屏（隐藏浏览器工具栏）" aria-label="全屏">全屏</button>
-
-      <!-- 退出 -->
-      <button class="exit-btn" id="exitBtn">×</button>
     </div>
   </main>
 
-  <script src="game-core.js"></script>
-  <script src="app.js" defer></script>
+  <script src="game-core.js?v=20261227"></script>
+  <script src="app.js?v=20261227" defer></script>
 </body>
 </html>
