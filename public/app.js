@@ -658,7 +658,8 @@ function flipSelfDice() {
 const TARGET_SKILLS = {
   PEEKER: { label: '窥骰', hint: '窥子发动：点击一名玩家头像窥视其骰子' },
   YAO_JI: { label: '偷骰废骰', hint: '幺鸡发动：点击一名玩家头像废掉其两颗一点骰' },
-  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：骰子栏里五颗骰子会发亮，点一颗选中（选中后常亮、其余变暗），再点玩家头像完成交换' }
+  MAGICIAN: { label: '盅中换位', hint: '魔术师发动：骰子栏里五颗骰子会发亮，点一颗选中（选中后常亮、其余变暗），再点玩家头像完成交换' },
+  GUARANTOR: { label: '义气背书', hint: '担保人发动：点击一名玩家头像，公开为他的喊数担保到本局结束' }
 };
 
 // 进入指向技能选人模式：候选头像闪烁，等待点选
@@ -707,6 +708,7 @@ function skillButtonLabel(roleId) {
   if (roleId === 'SIX_KING') return '加二';
   if (roleId === 'MIRROR') return '翻转';
   if (roleId === 'COACH') return '转向';
+  if (roleId === 'GUARANTOR') return '担保';
   if (roleId === 'DRUNKARD') return '被动';
   if (roleId === 'ALCHEMIST' || roleId === 'GIANTBABY' || roleId === 'KILLJOY') return '被动';
   return '技能';

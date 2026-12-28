@@ -283,6 +283,7 @@ function deal(room) {
     player.bonusSixes = 0;
     player.skillUses = {};
     player.peek = null;
+    player.guaranteeId = null;
     player.privateResult = '';
     player.ready = true;
   });
@@ -321,6 +322,7 @@ function resetToLobby(room, text) {
     player.bonusSixes = 0;
     player.skillUses = {};
     player.peek = null;
+    player.guaranteeId = null;
     player.privateResult = '';
   });
   if (text) pushNotice(room, text);
@@ -335,7 +337,7 @@ function useSkill(room, player, payload) {
   if (!allPlayersRolled(room)) return { error: '等所有玩家都摇完骰子后才能发动技能。' };
   if (player.skillUses[player.roleId]) return { error: '这个技能本局已经用过了。' };
   const target = room.players.find(item => item.id === payload.targetId && item.id !== player.id);
-  const needTarget = ['YAO_JI', 'MAGICIAN', 'PEEKER'].includes(player.roleId);
+  const needTarget = ['YAO_JI', 'MAGICIAN', 'PEEKER', 'GUARANTOR'].includes(player.roleId);
   if (needTarget && !target) return { error: '请选择一名对手。' };
   let extraNotice = '';
 
@@ -360,6 +362,13 @@ function useSkill(room, player, payload) {
       const next = order.length > 1 ? order[(index + step + order.length) % order.length] : player;
       player.privateResult = `方向反转：现在${step > 0 ? '顺时针' : '逆时针'}，从 ${next.name} 继续。`;
       extraNotice = `${player.name} 打起转向灯：方向反了，从 ${next.name} 继续`;
+      break;
+    }
+    case 'GUARANTOR': {
+      // 线上只做公开背书提示，罚酒按桌规线下结算
+      player.guaranteeId = target.id;
+      player.privateResult = `义气背书：你公开为 ${target.name} 担保到本局结束。`;
+      extraNotice = `${player.name} 为 ${target.name} 的喊数公开担保：出了事我兜着`;
       break;
     }
     case 'JESTER': {
