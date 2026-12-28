@@ -880,7 +880,7 @@ function renderOpenResult() {
   const isStraightPlayer = player => {
     const dice = Array.isArray(player.dice) ? player.dice : [];
     const base = dice.slice(0, Math.max(0, dice.length - (Number(player.bonusSixes) || 0)));
-    return GameCore.isStraight(base);
+    return GameCore.isStraight(base, player.roleId);
   };
   const allDice = players
     .filter(player => !isStraightPlayer(player))

@@ -406,7 +406,7 @@ function useSkill(room, player, payload) {
     }
     case 'PEEKER': {
       const visibleDice = [...target.dice, ...Array(target.bonusSixes || 0).fill(6)];
-      if (GameCore.isStraight(target.dice)) {
+      if (GameCore.isStraight(target.dice, target.roleId)) {
         player.peek = { targetId: target.id, face: 0 };
         player.privateResult = `窥骰：${target.name} 是顺子，什么都不算；本局不能开他/她。`;
         break;

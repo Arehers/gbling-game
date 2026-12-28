@@ -30,7 +30,7 @@
     { id: 'COACH', name: '驾校教练', title: '该掉头了', ability: '方向反转', img: 'cards/opt/coach-human.jpg', icon: '🚗', mark: '转', effect: '每局一次：立即反转当前方向并全场播报，从你反方向的下一家继续。' },
     { id: 'GUARANTOR', name: '担保人', title: '出了事我兜着', ability: '义气背书', img: 'cards/opt/guarantor-human.jpg', icon: '🤝', mark: '保', effect: '每局一次：公开为一名玩家的喊数担保至本局结束。线上只做播报：他被开且开错，开他的人各 +1 杯；担保翻车（他吹牛）你本人额外 +1 杯。' },
     { id: 'DRUNKARD', name: '酒鬼', title: '越喝越上头', ability: '千杯不醉', img: 'cards/opt/drunkard-human.jpg', avatar: 'cards/opt/drunkard-avatar.jpg', icon: '🍺', mark: '酒', passive: true, effect: '被动：你参与的开盅结算，输家额外罚 1 杯酒。' },
-    { id: 'ALCHEMIST', name: '炼金术士', title: '以六代一', ability: '点石成金', img: 'cards/opt/alchemist-human.jpg', icon: '⚗️', mark: '炼', passive: true, effect: '被动：6 点可以当 1 点使用（等同万能）。代价：永远不会出现豹子。' },
+    { id: 'ALCHEMIST', name: '炼金术士', title: '以六代一', ability: '点石成金', img: 'cards/opt/alchemist-human.jpg', icon: '⚗️', mark: '炼', passive: true, effect: '被动：6 点可以当 1 点使用（等同万能）。代价：永远不会出现豹子。注意 6 当 1 后 1、2、4、5、6 不再是顺子。' },
     { id: 'GIANTBABY', name: '巨婴', title: '哭给你看', ability: '巨婴索抱', img: 'cards/opt/giantbaby-human.jpg', icon: '🍼', mark: '婴', passive: true, effect: '被动：你输掉本局时，可以拉一位玩家一起喝下同等杯数（线下结算）。' },
     { id: 'KILLJOY', name: '扫兴大王', title: '一盆冷水', ability: '扫兴一减', img: 'cards/opt/killjoy-human.jpg', icon: '👑', mark: '扫', passive: true, effect: '被动：全场 1 点数量达到「玩家人数+1」时，该次结算总数减 2。' }
   ];
@@ -96,10 +96,16 @@
 
   // 顺子：5 颗能连成 1~5 或 2~6，6 颗能连成 1~6，整手按 0 计算
   // 其中一张 1 可以当作任意点数使用：如 1,2,3,4,6 可把 1 当 5 组成 2~6；1,1,2,3,4 可把一张 1 当 5 组成 1~5
-  function isStraight(dice) {
+  // 炼金术士的 6 既当 1：6 点不再是 6，所以 1,2,4,5,6 会变成 1,2,4,5,1 有重复，不算顺子
+  function isStraight(dice, roleId) {
     const list = (dice || []).filter(die => die >= 1 && die <= 6);
     const length = list.length;
     if (length < 5 || length > 6) return false;
+    if (roleId === 'ALCHEMIST') {
+      // 6 变 1 后必须正好是 1~5 且不重复；此时 6 颗（含 1 和 6）必然重复，不成立
+      const mapped = list.map(die => (die === 6 ? 1 : die));
+      return length === 5 && mapped.every(die => die <= 5) && new Set(mapped).size === mapped.length;
+    }
     const runs = length === 5
       ? [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]]
       : [[1, 2, 3, 4, 5, 6]];
@@ -127,7 +133,7 @@
     const wildEnabled = !zhai && face !== 1;
     // 炼金术士的 6 点等同于万能 1；斋喊 1 时也当 1 点算
     const sixAsWild = alchemist && (wildEnabled || face === 1);
-    if (isStraight(base)) {
+    if (isStraight(base, player?.roleId)) {
       return { total: 0, leopard: false, wild: 0, bonus, straight: true };
     }
     // 炼金术士没有豹子
